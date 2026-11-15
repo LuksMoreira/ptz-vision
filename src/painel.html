@@ -47,6 +47,11 @@
   .settings label { display:block; color:var(--muted); }
   .settings input { background:#10181e; color:inherit; border:1px solid var(--border); border-radius:10px; font:inherit; padding:11px 12px; }
   .settings input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .settings select { width:100%; background:#10181e; color:inherit; border:1px solid var(--border); border-radius:10px; font:inherit; padding:11px 12px; }
+  .settings .field { display:grid; gap:7px; }
+  .settings .toggle { display:flex; align-items:center; gap:9px; }
+  .settings .toggle input { width:auto; }
+  .video-help { margin-top:22px; padding-top:16px; border-top:1px solid var(--border); display:grid; gap:8px; }
   .settings button { justify-self:start; background:var(--accent); border-color:var(--accent); color:#102923; }
   .settings button:hover:not(:disabled) { background:#b0f5e4; }
   #settingsMessage { min-height:1.4em; }
@@ -147,13 +152,66 @@
   <section class="settings" id="settingsView" hidden>
     <h2>Conexão da câmera</h2>
     <form id="cameraSettings">
-      <label for="cameraIp">Endereço IP da câmera</label>
-      <input id="cameraIp" type="text" inputmode="decimal" maxlength="15" required autocomplete="off"
-        spellcheck="false" placeholder="192.168.1.100" aria-describedby="ipHelp">
-      <p id="ipHelp">Use o endereço IPv4 atribuído à câmera na rede local.</p>
-      <button type="submit">Salvar IP</button>
+      <div class="field">
+        <label for="mode">Protocolo de controle</label>
+        <select id="mode" name="mode">
+          <option value="visca-tcp">IP · VISCA TCP</option>
+          <option value="visca-udp">IP · VISCA UDP simples</option>
+          <option value="visca-sony">IP · VISCA over IP (Sony)</option>
+          <option value="onvif">IP · ONVIF</option>
+          <option value="uvc">USB · câmera UVC (DirectShow)</option>
+          <option value="serial">USB–serial · VISCA RS-232/485</option>
+        </select>
+      </div>
+      <div class="field" data-connection="ip">
+        <label for="cameraIp">Endereço IPv4</label>
+        <input id="cameraIp" name="host" type="text" inputmode="decimal" maxlength="15" required autocomplete="off"
+          spellcheck="false" placeholder="192.168.1.100">
+        <label for="port">Porta da câmera</label>
+        <input id="port" name="port" type="number" min="1" max="65535" required>
+      </div>
+      <div class="field" data-connection="visca-sony" hidden>
+        <label for="localPort">Porta UDP local (0 para automática)</label>
+        <input id="localPort" name="localPort" type="number" min="0" max="65535" value="52381" required>
+      </div>
+      <div class="field" data-connection="ip" hidden>
+        <label class="toggle"><input type="checkbox" name="runpu" value="true">Rastreamento nativo Runpu via IP</label>
+      </div>
+      <div class="field" data-connection="onvif" hidden>
+        <label for="endpoint">Caminho do serviço ONVIF</label>
+        <input id="endpoint" name="endpoint" value="/onvif/device_service" maxlength="150" required>
+        <label for="profile">Token do perfil (opcional)</label>
+        <input id="profile" name="profile" maxlength="100">
+        <label class="toggle"><input type="checkbox" name="secure" value="true">Usar HTTPS</label>
+      </div>
+      <div class="field" data-connection="uvc" hidden>
+        <label for="device">Dispositivo de vídeo do Windows</label>
+        <select id="device" name="device" required></select>
+        <p>O driver define quais eixos e modos de foco estão disponíveis.</p>
+      </div>
+      <div class="field" data-connection="serial" hidden>
+        <label for="com">Porta COM</label>
+        <select id="com" name="com" required></select>
+        <label for="baud">Velocidade serial (baud)</label>
+        <select id="baud" name="baud">
+          <option>2400</option><option>4800</option><option selected>9600</option><option>19200</option>
+          <option>38400</option><option>57600</option><option>115200</option>
+        </select>
+        <label for="unit">Endereço VISCA (1–7)</label>
+        <input id="unit" name="unit" type="number" min="1" max="7" value="1" required>
+      </div>
+      <button id="reloadDevices" type="button" hidden>Atualizar dispositivos</button>
+      <button type="submit">Salvar conexão</button>
     </form>
     <p id="settingsMessage" role="status"></p>
+    <div class="video-help">
+      <h2>Vídeo no OBS</h2>
+      <p><strong>USB</strong> · adicione um Dispositivo de captura de vídeo e selecione a câmera.</p>
+      <p><strong>NDI</strong> · use uma fonte NDI com o DistroAV instalado.</p>
+      <p><strong>RTSP, RTMP, HTTP e SRT</strong> · informe a URL compatível com a câmera em uma Fonte de mídia do OBS.</p>
+      <button id="detectRtsp" type="button" hidden>Consultar URL RTSP da câmera ONVIF</button>
+      <input id="streamUri" aria-label="URL RTSP para o OBS" readonly hidden>
+    </div>
   </section>
 </main>
 <script>
@@ -169,6 +227,14 @@
   const settingsView = document.querySelector('#settingsView');
   const settingsForm = document.querySelector('#cameraSettings');
   const cameraInput = document.querySelector('#cameraIp');
+  const protocol = document.querySelector('#mode');
+  const detectRtsp = document.querySelector('#detectRtsp');
+  const streamUri = document.querySelector('#streamUri');
+  const reloadDevices = document.querySelector('#reloadDevices');
+  const protocolNames = {
+    'visca-tcp':'VISCA TCP', 'visca-udp':'VISCA UDP', 'visca-sony':'VISCA Sony',
+    onvif:'ONVIF', uvc:'USB UVC', serial:'VISCA serial'
+  };
   const settingsMessage = document.querySelector('#settingsMessage');
   const cameraLink = document.querySelector('#cameraLink');
   const presetsView = document.querySelector('#presetsView');
@@ -178,7 +244,8 @@
   const presetEmpty = document.querySelector('#presetEmpty');
   const presetMessage = document.querySelector('#presetMessage');
   let presetsCamera, presetBusy = false, presetRevision = 0;
-  let cameraIp, statusRevision = 0, saving = false;
+  let activeConnection, cameraKey, statusRevision = 0, saving = false;
+  let axes = [false,false,false,false], presetSupport = false;
   let held, heartbeat, pendingMove, pendingStop, changingMode = false;
 
   async function request(url, post = false) {
@@ -190,21 +257,31 @@
   function updateMode(mode) {
     const current = modeButtons.find(button => button.dataset.mode === mode);
     modeButtons.forEach(button => button.setAttribute('aria-pressed', button === current));
-    trackLabel.textContent = current ? '' : mode ? `Modo da câmera: ${mode}` : 'Estado indisponível';
+    modeButtons.forEach(button => { button.disabled = !mode; });
+    trackLabel.textContent = current ? '' : mode ? `Modo da câmera: ${mode}`
+      : activeConnection?.runpu ? 'Tracking Runpu indisponível. Confira PTZ_LOGIN e a configuração da câmera.'
+      : 'O rastreamento integrado depende do fabricante e do protocolo.';
   }
   function updateFocus(mode) {
-    focusButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.focus === mode));
+    focusButtons.forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.focus === mode);
+      button.disabled = !mode;
+    });
     document.querySelectorAll('[data-axis="focus"],#focus').forEach(control => {
-      control.disabled = mode !== 'manual';
+      control.disabled = mode !== 'manual' || !axes[3];
     });
     if (mode !== 'manual' && held?.dataset.axis === 'focus') release();
   }
-  function updateAddress(ip) {
-    const changed = ip !== cameraIp;
-    cameraIp = ip;
-    document.querySelector('#cameraAddress').textContent = `· ${ip}`;
-    cameraLink.href = `http://${ip}/`;
-    cameraLink.hidden = false;
+  function updateAddress({id, connection}) {
+    const changed = id !== cameraKey || connection.mode !== activeConnection?.mode;
+    cameraKey = id;
+    activeConnection = connection;
+    const address = connection.host || connection.com || 'Câmera USB';
+    document.querySelector('#cameraAddress').textContent = `· ${address}`;
+    cameraLink.href = connection.host ? `http://${connection.host}/` : '#';
+    cameraLink.hidden = !connection.host;
+    detectRtsp.hidden = connection.mode !== 'onvif';
+    if (changed) streamUri.hidden = true;
     if (changed && !presetsView.hidden) loadPresets();
   }
   async function refresh() {
@@ -212,9 +289,18 @@
     try {
       const data = await request('/status');
       if (revision !== statusRevision) return;
-      updateAddress(data.camera);
+      updateAddress(data);
       statusLabel.dataset.online = data.ptz;
-      statusLabel.textContent = data.ptz ? 'VISCA conectado' : 'VISCA indisponível';
+      const protocolName = protocolNames[data.connection.mode];
+      statusLabel.textContent = `${protocolName} ${data.ptz ? 'conectado' : 'indisponível'}`;
+      statusLabel.title = data.failure || '';
+      axes = data.axes;
+      const byDirection = {left:0,right:0,up:1,down:1,in:2,out:2};
+      for (const button of moves) {
+        if (button.dataset.axis !== 'focus') button.disabled = !axes[byDirection[button.dataset.direction]];
+      }
+      presetSupport = data.presetSupport;
+      presetForm.querySelector('button').disabled = !presetSupport || presetBusy;
       if (!changingMode) {
         updateMode(data.tracking);
         updateFocus(data.focus);
@@ -315,10 +401,67 @@
     input.oninput = () => { input.nextElementSibling.value = input.value; };
   });
   const tabs = [...document.querySelectorAll('.tabs button')];
+  const ipPorts = {'visca-tcp':5678, 'visca-udp':1259, 'visca-sony':52381, onvif:80};
+  function showConnectionFields() {
+    const mode = protocol.value;
+    for (const group of settingsForm.querySelectorAll('[data-connection]')) {
+      const kind = group.dataset.connection;
+      const visible = kind === mode || (kind === 'ip' && mode in ipPorts);
+      group.hidden = !visible;
+      group.querySelectorAll('input,select').forEach(field => { field.disabled = !visible; });
+    }
+    reloadDevices.hidden = mode !== 'uvc' && mode !== 'serial';
+  }
+  async function loadDevices() {
+    reloadDevices.disabled = true;
+    try {
+      const { devices, ports } = await request('/devices');
+      for (const [name, entries] of [['device',devices],['com',ports.map(port => ({id:port,name:port}))]]) {
+        const select = settingsForm.elements.namedItem(name);
+        const current = select.value || activeConnection?.[name];
+        select.replaceChildren(new Option(entries.length ? 'Selecione…' : 'Nenhum dispositivo encontrado', ''));
+        entries.forEach(entry => select.append(new Option(entry.name, entry.id)));
+        if (current && entries.some(entry => entry.id === current)) select.value = current;
+      }
+    } catch (error) {
+      settingsMessage.dataset.error = true;
+      settingsMessage.textContent = error.message;
+    } finally {
+      reloadDevices.disabled = false;
+    }
+  }
+  function fillSettings() {
+    if (!activeConnection) return;
+    for (const field of settingsForm.querySelectorAll('[name]')) {
+      const value = activeConnection[field.name];
+      if (field.type === 'checkbox') field.checked = value === true;
+      else if (value !== undefined && field.name !== 'device' && field.name !== 'com') field.value = value;
+    }
+    showConnectionFields();
+    if (!reloadDevices.hidden) loadDevices();
+  }
+  protocol.onchange = () => {
+    if (protocol.value in ipPorts) settingsForm.elements.namedItem('port').value = ipPorts[protocol.value];
+    showConnectionFields();
+    if (!reloadDevices.hidden) loadDevices();
+  };
+  reloadDevices.onclick = loadDevices;
+  detectRtsp.onclick = async () => {
+    detectRtsp.disabled = true;
+    try {
+      const data = await request('/stream');
+      streamUri.value = data.uri;
+      streamUri.hidden = false;
+      streamUri.select();
+    } catch (error) {
+      settingsMessage.dataset.error = true;
+      settingsMessage.textContent = error.message;
+    } finally { detectRtsp.disabled = false; }
+  };
   tabs.forEach(tab => tab.onclick = () => {
     const view = tab.getAttribute('aria-controls');
     if (view !== controls.id) release();
-    if (view === settingsView.id && settingsView.hidden) cameraInput.value = cameraIp ?? '';
+    if (view === settingsView.id && settingsView.hidden) fillSettings();
     tabs.forEach(button => button.setAttribute('aria-pressed', button === tab));
     [controls, settingsView, presetsView].forEach(panel => { panel.hidden = panel.id !== view; });
     if (view === presetsView.id && !presetBusy) loadPresets();
@@ -383,6 +526,7 @@
     } finally {
       presetBusy = false;
       buttons.forEach(button => { button.disabled = false; });
+      presetForm.querySelector('button').disabled = !presetSupport;
     }
   }
   presetForm.onsubmit = async event => {
@@ -392,6 +536,7 @@
   settingsForm.onsubmit = async event => {
     event.preventDefault();
     if (saving || presetBusy) return;
+    const query = new URLSearchParams(new FormData(settingsForm));
     saving = true;
     const submit = settingsForm.querySelector('button');
     submit.disabled = true;
@@ -400,15 +545,14 @@
     settingsMessage.textContent = 'Salvando…';
     try {
       await pendingStop;
-      const data = await request(`/settings?camera=${encodeURIComponent(cameraInput.value.trim())}`, true);
+      const data = await request(`/settings?${query}`, true);
       ++statusRevision;
-      updateAddress(data.camera);
-      cameraInput.value = data.camera;
+      updateAddress(data);
       statusLabel.dataset.online = false;
       statusLabel.textContent = 'Consultando câmera…';
       updateFocus(null);
       updateMode(null);
-      settingsMessage.textContent = 'Endereço salvo.';
+      settingsMessage.textContent = 'Conexão salva.';
       refresh();
     } catch (error) {
       settingsMessage.dataset.error = true;
@@ -419,10 +563,11 @@
       cameraInput.readOnly = false;
     }
   };
+  showConnectionFields();
   request('/settings').then(data => {
-    if (cameraIp || saving) return;
-    updateAddress(data.camera);
-    if (!settingsView.hidden && !cameraInput.value) cameraInput.value = data.camera;
+    if (activeConnection || saving) return;
+    updateAddress(data);
+    if (!settingsView.hidden) fillSettings();
   }).catch(() => {});
   refresh();
   setInterval(refresh, 4000);

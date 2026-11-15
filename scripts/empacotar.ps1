@@ -33,9 +33,12 @@ $bin = Join-Path $obs 'ptz-vision/bin/64bit'
 $desktop = Join-Path $stage 'desktop'
 New-Item -ItemType Directory -Path $data,$bin,$desktop -Force | Out-Null
 foreach ($destination in @($data, $desktop)) {
-    Copy-Item -LiteralPath "$root/src/servidor.cjs","$root/src/painel.html" -Destination $destination
+    Copy-Item -LiteralPath "$root/src/servidor.cjs","$root/src/painel.html","$root/src/conexoes.cjs",
+        "$root/plugin/camera-bridge.exe" -Destination $destination
+    Copy-Item -LiteralPath "$root/node_modules" -Destination $destination -Recurse
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $destination 'Node-LICENSE.txt')
     Copy-Item -LiteralPath $Runtime -Destination (Join-Path $destination 'node.exe')
+    Copy-Item -LiteralPath "$root/LICENSE" -Destination (Join-Path $destination 'LICENSE.txt')
 }
 Copy-Item -LiteralPath "$root/plugin/ptz-vision.dll" -Destination $bin
 Copy-Item -LiteralPath "$root/installer/Instalar-PTZ-Vision.cmd" -Destination $obs

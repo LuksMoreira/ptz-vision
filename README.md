@@ -1,6 +1,6 @@
 # PTZ Vision
 
-Painel local para câmeras PTZ Runpu. Controle pan, tilt, zoom, foco automático e manual, rastreamento nativo e presets de posição.
+Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
 ## Instalação
 
@@ -9,15 +9,32 @@ Baixe os pacotes Windows x64 em [Releases](https://github.com/LuksMoreira/ptz-vi
 - **Plugin para OBS Studio 32.2.2**. Extraia o ZIP, execute `Instalar-PTZ-Vision.cmd`, reinicie o OBS e abra **Painéis → PTZ Vision**. O OBS precisa ter o componente Navegador.
 - **Aplicativo independente**. Extraia o ZIP e abra `Abrir-PTZ-Vision.cmd`. O painel é servido em `http://127.0.0.1:8758`.
 
-Em **Configurações**, informe o IPv4 da câmera. Para habilitar o rastreamento, configure a variável de ambiente de usuário `PTZ_LOGIN` no Windows no formato `usuário:senha` e reinicie o aplicativo ou o OBS. Caso o processo ainda esteja usando o ambiente antigo, encerre a sessão do Windows e entre novamente.
+Em **Configurações**, escolha o protocolo de controle e informe o IP/porta ou selecione o dispositivo USB/COM.
+
+| Conexão de controle | Configuração |
+| --- | --- |
+| VISCA TCP | IPv4 e porta do fabricante, geralmente 5678. |
+| VISCA UDP simples | IPv4 e porta do fabricante, geralmente 1259. |
+| VISCA over IP (Sony) | UDP com cabeçalho e sequência Sony. Porta padrão 52381. Use porta local 0 se o dispositivo responder à porta de origem. |
+| ONVIF | Endereço, porta e caminho do serviço da câmera. Controle pan, tilt e zoom. Presets dependem de posição absoluta; a consulta RTSP usa o perfil ONVIF. |
+| USB UVC | Selecione o dispositivo DirectShow. O driver precisa expor pan, tilt, zoom ou foco. Os ajustes seguem os passos do driver. |
+| USB–serial VISCA | Adaptador USB para RS-232 ou RS-485, porta COM, baud e endereço VISCA conforme a câmera. |
+
+Em câmeras Runpu compatíveis, habilite **Rastreamento nativo Runpu via IP**. Configure a variável de ambiente de usuário `PTZ_LOGIN` no Windows no formato `usuário:senha` para o rastreamento. Para ONVIF autenticado, use `PTZ_ONVIF_LOGIN` no mesmo formato. Reinicie o aplicativo ou o OBS depois de mudar essas variáveis. Se o processo ainda estiver usando o ambiente antigo, encerre a sessão do Windows e entre novamente.
+
+## Vídeo no OBS
+
+- **USB UVC** usa **Dispositivo de captura de vídeo**.
+- **NDI** usa **Fonte NDI** com o DistroAV. No PTZ Vision, selecione um protocolo de controle oferecido pela mesma câmera.
+- **RTSP, RTMP, HTTP e SRT** usam **Fonte de mídia** com uma URL compatível com a câmera. O painel consulta a URL RTSP quando a câmera oferece ONVIF.
 
 O app e o plugin compartilham a configuração em `%LOCALAPPDATA%\RunpuPTZ\config.json`. Os presets guardam pan, tilt e zoom no computador, por IP.
 
 ## Código e empacotamento
 
 - `src/` contém a interface e o serviço local em Node.js.
-- `plugin/` contém a integração C++ com o OBS e a DLL Windows x64 da versão testada.
+- `plugin/` contém a integração C++ com o OBS, a DLL do painel e o código da ponte DirectShow/serial.
 - `installer/` contém os inicializadores e o instalador.
-- `scripts/empacotar.ps1` gera os dois ZIPs no Windows, inclui o runtime Node.js e verifica seu SHA-256. Para usar um runtime já baixado, passe `-Runtime <caminho para node.exe>`.
+- Execute `npm ci --omit=dev --ignore-scripts` e `scripts/compilar-usb.cmd` antes de rodar `scripts/empacotar.ps1`. O script gera os dois ZIPs no Windows, inclui o runtime Node.js e verifica seu SHA-256. Para usar um runtime já baixado, passe `-Runtime <caminho para node.exe>`.
 
 Para recompilar a DLL, configure o projeto CMake em `plugin/` com MSVC x64, o SDK do OBS Studio 32.2.2, Qt 6.11 e `OBS_BROWSER_SOURCE` apontando para o código de obs-browser indicado no CMakeLists.

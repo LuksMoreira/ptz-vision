@@ -6,23 +6,25 @@ const { setTimeout: delay } = require('node:timers/promises');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { bridge, viscaTransport, uvcDriver, onvifDriver } = require('./conexoes.cjs');
 const run = promisify(execFile);
-const defaultCamera = '192.0.2.1';
+const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
 const settingsFile = path.join(settingsDir, 'config.json');
-let camera = defaultCamera;
+let connection = { mode:'visca-tcp', host:defaultCamera, port:5678, runpu:true };
 let presets = [];
 try {
   const config = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-  if (net.isIPv4(config.camera)) camera = config.camera;
+  if (net.isIPv4(config.camera)) connection.host = config.camera;
+  if (config.connection) connection = normalizeConnection(config.connection) ?? connection;
   if (Array.isArray(config.presets)) presets = config.presets.filter(preset =>
     preset && typeof preset.id === 'string' && typeof preset.name === 'string' &&
-    net.isIPv4(preset.camera) && validPosition(preset.panTilt, 8) && validPosition(preset.zoom, 4));
+    typeof preset.camera === 'string' && validPreset(preset));
 } catch (error) {
   if (error.code !== 'ENOENT') console.error('Não foi possível ler a configuração:', error.message);
 }
 const address = '127.0.0.1';
-const port = 8758;
+const port = Number(process.env.PTZ_VISION_PORT) || 8758;
 const origin = `http://${address}:${port}`;
 const html = fs.readFileSync(path.join(__dirname, 'painel.html'));
 const trackingModes = ['Off', 'Single_Track', 'Frame_Track'];
@@ -33,6 +35,42 @@ const lens = {
 };
 const timers = {};
 let queue = Promise.resolve();
+let driver = createDriver(connection);
+
+function normalizeConnection(input) {
+  const { mode, host } = input;
+  if (mode === 'uvc' && typeof input.device === 'string' && input.device.length > 0 && input.device.length <= 1024)
+    return { mode, device:input.device };
+  if (mode === 'serial' && /^COM(?:[1-9]\d{0,2})$/i.test(input.com) &&
+      [2400,4800,9600,19200,38400,57600,115200].includes(Number(input.baud)) &&
+      /^[1-7]$/.test(String(input.unit))) {
+    return { mode, com:input.com.toUpperCase(), baud:Number(input.baud), unit:Number(input.unit) };
+  }
+  const port = Number(input.port);
+  if (!net.isIPv4(host) || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  if (mode === 'onvif') {
+    if (typeof input.endpoint !== 'string' || !/^\/[A-Za-z0-9_./-]{1,150}$/.test(input.endpoint) ||
+        typeof input.profile !== 'string' || input.profile.length > 100) return null;
+    return { mode, host, port, endpoint:input.endpoint, profile:input.profile, secure:input.secure === true, runpu:input.runpu === true };
+  }
+  if (!['visca-tcp','visca-udp','visca-sony'].includes(mode)) return null;
+  const localPort = Number(input.localPort);
+  if (mode === 'visca-sony' && (!Number.isInteger(localPort) || localPort < 0 || localPort > 65535)) return null;
+  return { mode, host, port, ...(mode === 'visca-sony' ? {localPort} : {}), runpu:input.runpu === true };
+}
+
+function targetKey(target = connection) {
+  switch (target.mode) {
+    case 'uvc': return `usb:${target.device}`;
+    case 'serial': return `serial:${target.com}:${target.unit}`;
+    case 'onvif': return `onvif:${target.host}:${target.port}:${target.profile}`;
+    default: return target.host;
+  }
+}
+
+function settings() {
+  return { camera:connection.host ?? null, id:targetKey(), connection };
+}
 
 function serialize(action) {
   const result = queue.then(action);
@@ -45,53 +83,72 @@ function validPosition(position, length) {
     position.every(value => Number.isInteger(value) && value >= 0 && value <= 15);
 }
 
-async function readPosition(command, length) {
+async function readPosition(visca, command, length) {
   const reply = await visca(command, true);
   const position = reply.slice(2, -1);
   if (!validPosition(position, length)) throw new Error('A câmera retornou uma posição VISCA inválida');
   return position;
 }
 
-function cameraPresets() {
-  return presets.filter(preset => preset.camera === camera).map(({ id, name }) => ({ id, name }));
+function validPreset(position) {
+  if (position.usb) return Array.isArray(position.usb) && position.usb.length === 3 && position.usb.every(Number.isInteger);
+  if (position.onvif) return [position.onvif.panTilt?.x, position.onvif.panTilt?.y, position.onvif.zoom?.x].every(Number.isFinite);
+  return validPosition(position.panTilt, 8) && validPosition(position.zoom, 4);
 }
 
-async function saveConfig(nextCamera, nextPresets) {
+function cameraPresets() {
+  return presets.filter(preset => preset.camera === targetKey()).map(({ id, name }) => ({ id, name }));
+}
+
+async function saveConfig(nextConnection, nextPresets) {
   await fs.promises.mkdir(settingsDir, { recursive: true });
   const pendingFile = path.join(settingsDir, `config-${process.pid}.tmp`);
-  await fs.promises.writeFile(pendingFile, JSON.stringify({ camera: nextCamera, presets: nextPresets }) + '\n');
+  await fs.promises.writeFile(pendingFile, JSON.stringify({ camera: nextConnection.host ?? null,
+    connection:nextConnection, presets:nextPresets }) + '\n');
   await fs.promises.rename(pendingFile, settingsFile);
-  camera = nextCamera;
   presets = nextPresets;
 }
 
-function visca(bytes, inquiry = false) {
-  return new Promise((resolve, reject) => {
-    const socket = net.createConnection(5678, camera);
-    let frame = [];
-    function finish(error, result) {
-      socket.destroy();
-      if (error) reject(error);
-      else resolve(result);
-    }
-    socket.setTimeout(1200, () => finish(new Error('Sem resposta VISCA da câmera')));
-    socket.on('error', error => finish(error));
-    socket.on('end', () => finish(new Error('Conexão VISCA encerrada')));
-    socket.on('connect', () => socket.write(Buffer.from([0x81, ...bytes, 0xff])));
-    socket.on('data', chunk => {
-      for (const byte of chunk) {
-        frame.push(byte);
-        if (byte !== 0xff) continue;
-        const type = frame[1] & 0xf0;
-        if (type === 0x60) return finish(new Error(`A câmera recusou o comando VISCA (${Buffer.from(frame).toString('hex')})`));
-        if (type === 0x50 || (!inquiry && type === 0x40)) return finish(null, frame);
-        frame = [];
+function createDriver(target) {
+  if (target.mode === 'uvc') return uvcDriver(target);
+  if (target.mode === 'onvif') return onvifDriver(target);
+  const visca = viscaTransport(target);
+  async function focusStatus() {
+    const reply = await visca([9, 4, 0x38], true);
+    return { 2:'auto', 3:'manual' }[reply[2]] ?? null;
+  }
+  return {
+    async status() {
+      await visca([9, 6, 0x12], true);
+      const focus = await focusStatus().catch(() => null);
+      return { focus, axes:[true,true,true,!!focus], presetSupport:true };
+    },
+    async move(axis, direction, speed) {
+      if (axis === 'pan') {
+        await visca([1, 6, 1, speed, speed, ...directions[direction]]);
+      } else {
+        const { register, directions } = lens[axis];
+        const opcode = directions[direction] + (direction === 'stop' ? 0 : speed);
+        await visca([1, 4, register, opcode]);
       }
-    });
-  });
+    },
+    async focus(mode) {
+      await visca([1, 4, 0x38, mode === 'auto' ? 2 : 3], true);
+      return focusStatus();
+    },
+    async capture() {
+      const panTilt = await readPosition(visca, [9, 6, 0x12], 8);
+      const zoom = await readPosition(visca, [9, 4, 0x47], 4);
+      return { panTilt, zoom };
+    },
+    async recall(preset) {
+      await visca([1, 6, 2, 8, 8, ...preset.panTilt]);
+      await visca([1, 4, 0x47, ...preset.zoom]);
+    },
+  };
 }
 
-async function cgi(endpoint, target = camera) {
+async function cgi(endpoint, target = connection.host) {
   const login = process.env.PTZ_LOGIN;
   if (!login) throw new Error('Configure PTZ_LOGIN para usar o rastreamento da câmera.');
   const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
@@ -109,11 +166,6 @@ async function trackingStatus(target) {
   return mode;
 }
 
-async function focusStatus() {
-  const reply = await visca([9, 4, 0x38], true);
-  return { 2: 'auto', 3: 'manual' }[reply[2]] ?? null;
-}
-
 async function move(axis, direction, speed) {
   clearTimeout(timers[axis]);
   if (direction !== 'stop') {
@@ -126,13 +178,7 @@ async function move(axis, direction, speed) {
   } else {
     delete timers[axis];
   }
-  if (axis === 'pan') {
-    await visca([1, 6, 1, speed, speed, ...directions[direction]]);
-  } else {
-    const { register, directions } = lens[axis];
-    const opcode = directions[direction] + (direction === 'stop' ? 0 : speed);
-    await visca([1, 4, register, opcode]);
-  }
+  await driver.move(axis, direction, speed);
 }
 
 async function stopAll() {
@@ -162,17 +208,31 @@ const server = http.createServer(async (req, res) => {
     return res.end(html);
   }
   try {
-    if (req.method === 'GET' && req.url === '/settings') return json(200, { camera });
-    if (req.method === 'GET' && req.url === '/presets') return json(200, { camera, presets: cameraPresets() });
-    if (req.method === 'GET' && req.url === '/status') {
-      const { target, ptz, focus, tracking } = await serialize(async () => {
-        const target = camera;
-        const tracking = trackingStatus(target).catch(() => null);
-        const ptz = await visca([9, 6, 0x12], true).then(() => true, () => false);
-        const focus = ptz ? await focusStatus().catch(() => null) : null;
-        return { target, ptz, focus, tracking };
+    if (req.method === 'GET' && req.url === '/settings') return json(200, settings());
+    if (req.method === 'GET' && req.url === '/presets') return json(200, { camera:targetKey(), presets:cameraPresets() });
+    if (req.method === 'GET' && req.url === '/devices') {
+      const [devices, ports] = await Promise.all([bridge('list'), bridge('ports')]);
+      return json(200, { devices:JSON.parse(devices), ports:JSON.parse(ports) });
+    }
+    if (req.method === 'GET' && req.url === '/stream') {
+      const uri = await serialize(async () => {
+        if (!driver.stream) throw new Error('Selecione ONVIF para consultar a URL RTSP.');
+        return driver.stream();
       });
-      return json(200, { camera: target, ptz, focus, tracking: await tracking });
+      if (typeof uri !== 'string' || !/^rtsps?:\/\//i.test(uri)) throw new Error('A câmera não forneceu uma URL RTSP.');
+      return json(200, { uri });
+    }
+    if (req.method === 'GET' && req.url === '/status') {
+      const { status, capabilities, tracking, failure } = await serialize(async () => {
+        const status = settings();
+        const tracking = connection.runpu ? trackingStatus(connection.host).catch(() => null) : null;
+        try { return { status, capabilities:await driver.status(), tracking }; }
+        catch (error) { return { status, tracking, failure:error.message }; }
+      });
+      const axes = capabilities?.axes ?? [false,false,false,false];
+      return json(200, { ...status, ptz:!!capabilities, focus:capabilities?.focus ?? null,
+        axes, presetSupport:capabilities?.presetSupport ?? axes.slice(0,3).every(Boolean),
+        failure, tracking:await tracking });
     }
     if (req.method !== 'POST' || req.headers.origin !== origin) return json(404, {});
     const url = new URL(req.url, origin);
@@ -185,8 +245,9 @@ const server = http.createServer(async (req, res) => {
     if (['/presets', '/presets/recall', '/presets/delete'].includes(url.pathname)) {
       const { pathname, searchParams } = url;
       const result = await serialize(async () => {
-        if (searchParams.get('camera') !== camera) {
-          return { code: 409, error: 'O IP da câmera mudou. Abra a aba Presets novamente.' };
+        const key = targetKey();
+        if (searchParams.get('camera') !== key) {
+          return { code: 409, error: 'A conexão mudou. Abra a aba Presets novamente.' };
         }
         if (pathname === '/presets') {
           const name = searchParams.get('name')?.trim();
@@ -195,35 +256,41 @@ const server = http.createServer(async (req, res) => {
             return { code: 409, error: 'Já existe um preset com esse nome para esta câmera.' };
           }
           await stopAll();
-          const panTilt = await readPosition([9, 6, 0x12], 8);
-          const zoom = await readPosition([9, 4, 0x47], 4);
-          await saveConfig(camera, [...presets, { id: randomUUID(), camera, name, panTilt, zoom }]);
+          const position = await driver.capture();
+          if (!validPreset(position)) throw new Error('A câmera retornou uma posição inválida.');
+          await saveConfig(connection, [...presets, { id:randomUUID(), camera:key, name, ...position }]);
         } else {
-          const preset = presets.find(entry => entry.camera === camera && entry.id === searchParams.get('id'));
+          const preset = presets.find(entry => entry.camera === key && entry.id === searchParams.get('id'));
           if (!preset) return { code: 404, error: 'Preset não encontrado.' };
           if (pathname === '/presets/delete') {
-            await saveConfig(camera, presets.filter(entry => entry !== preset));
+            await saveConfig(connection, presets.filter(entry => entry !== preset));
           } else {
             await stopAll();
-            await visca([1, 6, 2, 8, 8, ...preset.panTilt]);
-            await visca([1, 4, 0x47, ...preset.zoom]);
+            await driver.recall(preset);
           }
         }
-        return { code: 200, camera, presets: cameraPresets() };
+        return { code:200, camera:key, presets:cameraPresets() };
       });
       const { code, ...data } = result;
       return json(code, data);
     }
     if (url.pathname === '/settings') {
-      const ip = url.searchParams.get('camera')?.trim();
-      if (!ip || !net.isIPv4(ip)) return json(400, { error: 'Digite um endereço IPv4 válido, como 192.168.1.100.' });
+      const fields = Object.fromEntries(url.searchParams);
+      const candidate = normalizeConnection({ ...fields, mode:fields.mode || 'visca-tcp',
+        host:(fields.host || fields.camera)?.trim(),
+        port:fields.port || (!fields.mode ? 5678 : undefined), runpu:fields.runpu === 'true' || !fields.mode,
+        secure:fields.secure === 'true' });
+      if (!candidate) return json(400, { error:'Verifique o endereço, a porta ou o dispositivo selecionado.' });
       const saved = await serialize(async () => {
-        if (ip === camera) return camera;
+        if (JSON.stringify(candidate) === JSON.stringify(connection)) return settings();
         if (Object.keys(timers).length) await stopAll();
-        await saveConfig(ip, presets);
-        return camera;
+        await saveConfig(candidate, presets);
+        if (driver.close) await driver.close().catch(() => {});
+        connection = candidate;
+        driver = createDriver(connection);
+        return settings();
       });
-      return json(200, { camera: saved });
+      return json(200, saved);
     }
     if (url.pathname === '/stop') {
       await serialize(stopAll);
@@ -234,8 +301,8 @@ const server = http.createServer(async (req, res) => {
       if (!['auto', 'manual'].includes(mode)) return json(400, { error: 'Modo de foco inválido' });
       const actual = await serialize(async () => {
         if (timers.focus) await move('focus', 'stop', 1);
-        await visca([1, 4, 0x38, mode === 'auto' ? 2 : 3], true);
-        return focusStatus();
+        if (!driver.focus) throw new Error('Esta conexão não oferece ajuste de foco.');
+        return driver.focus(mode);
       });
       if (actual !== mode) return json(502, { error: 'A câmera não confirmou o modo de foco' });
       return json(200, { focus: actual });
@@ -244,6 +311,7 @@ const server = http.createServer(async (req, res) => {
       const mode = url.searchParams.get('mode');
       if (!trackingModes.includes(mode)) return json(400, { error: 'Modo inválido' });
       const actual = await serialize(async () => {
+        if (!connection.runpu) throw new Error('Selecione o rastreamento Runpu nas configurações.');
         await stopAll();
         const result = JSON.parse(await cgi(`ptzctrl.cgi?post_aimode&${mode}`));
         if (String(result.status) !== '200') throw new Error('A câmera recusou o modo de rastreamento');

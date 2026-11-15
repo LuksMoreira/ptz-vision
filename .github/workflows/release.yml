@@ -12,6 +12,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Instalar dependências de produção
+        run: npm ci --omit=dev --ignore-scripts
+      - name: Compilar ponte USB e serial
+        run: ./scripts/compilar-usb.cmd
       - name: Empacotar
         shell: pwsh
         run: ./scripts/empacotar.ps1
