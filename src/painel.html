@@ -52,6 +52,7 @@
   .settings .toggle { display:flex; align-items:center; gap:9px; }
   .settings .toggle input { width:auto; }
   .video-help { margin-top:22px; padding-top:16px; border-top:1px solid var(--border); display:grid; gap:8px; }
+  .desktop-app .obs-video-help { display:none; }
   .settings button { justify-self:start; background:var(--accent); border-color:var(--accent); color:#102923; }
   .settings button:hover:not(:disabled) { background:#b0f5e4; }
   #settingsMessage { min-height:1.4em; }
@@ -205,10 +206,12 @@
     </form>
     <p id="settingsMessage" role="status"></p>
     <div class="video-help">
-      <h2>Vídeo no OBS</h2>
-      <p><strong>USB</strong> · adicione um Dispositivo de captura de vídeo e selecione a câmera.</p>
-      <p><strong>NDI</strong> · use uma fonte NDI com o DistroAV instalado.</p>
-      <p><strong>RTSP, RTMP, HTTP e SRT</strong> · informe a URL compatível com a câmera em uma Fonte de mídia do OBS.</p>
+      <div class="obs-video-help">
+        <h2>Vídeo no OBS</h2>
+        <p><strong>USB</strong> · adicione um Dispositivo de captura de vídeo e selecione a câmera.</p>
+        <p><strong>NDI</strong> · use uma fonte NDI com o DistroAV instalado.</p>
+        <p><strong>RTSP, RTMP, HTTP e SRT</strong> · informe a URL compatível com a câmera em uma Fonte de mídia do OBS.</p>
+      </div>
       <button id="detectRtsp" type="button" hidden>Consultar URL RTSP da câmera ONVIF</button>
       <input id="streamUri" aria-label="URL RTSP para o OBS" readonly hidden>
     </div>
@@ -216,6 +219,7 @@
 </main>
 <script>
   if (location.pathname === '/obs') document.body.classList.add('obs-dock');
+  if (window.ptzVisionDesktop) document.body.classList.add('desktop-app');
   const statusLabel = document.querySelector('#status');
   const message = document.querySelector('#message');
   const trackLabel = document.querySelector('#trackingStatus');

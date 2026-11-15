@@ -8,7 +8,8 @@ Baixe os pacotes Windows x64 em [Releases](https://github.com/LuksMoreira/ptz-vi
 
 - **Plugin para OBS Studio 32.2.2**. Feche o OBS e o PTZ Vision se estiverem em uso. Execute `PTZ-Vision-OBS-Setup-Windows-x64.exe`, abra o OBS e selecione **Painéis → PTZ Vision**. O OBS precisa ter o componente Navegador. O instalador também permite remover o plugin em **Aplicativos instalados** do Windows.
 - **Plugin em ZIP**. Extraia o pacote e execute `Instalar-PTZ-Vision.cmd`.
-- **Aplicativo independente**. Extraia o ZIP e abra `Abrir-PTZ-Vision.cmd`. O painel é servido em `http://127.0.0.1:8758`.
+- **Aplicativo desktop independente**. Execute `PTZ-Vision-Desktop-Setup-Windows-x64.exe` e abra **PTZ Vision** pelo menu Iniciar. O app usa uma janela própria e inicia o serviço de controle automaticamente. O instalador prepara o Microsoft Edge WebView2 Runtime se for necessário.
+- **Desktop em ZIP**. Extraia o pacote e abra `PTZ-Vision.exe`. Essa opção usa o WebView2 Runtime instalado no Windows.
 
 Em **Configurações**, escolha o protocolo de controle e informe o IP/porta ou selecione o dispositivo USB/COM.
 
@@ -34,9 +35,10 @@ O app e o plugin compartilham a configuração em `%LOCALAPPDATA%\RunpuPTZ\confi
 ## Código e empacotamento
 
 - `src/` contém a interface e o serviço local em Node.js.
+- `desktop/` contém a janela Windows Forms com WebView2.
 - `plugin/` contém a integração C++ com o OBS, a DLL do painel e o código da ponte DirectShow/serial.
 - `installer/` contém os inicializadores e o instalador.
 - Execute `npm ci --omit=dev --ignore-scripts` e `scripts/compilar-usb.cmd` antes de rodar `scripts/empacotar.ps1`. O script gera os dois ZIPs no Windows, inclui o runtime Node.js e verifica seu SHA-256. Para usar um runtime já baixado, passe `-Runtime <caminho para node.exe>`.
-- Para gerar também o instalador do OBS, passe `-InnoCompiler <caminho para ISCC.exe>`. `scripts/preparar-inno.ps1` prepara a versão do Inno Setup usada pelo GitHub Actions.
+- Para gerar também os instaladores executáveis, passe `-InnoCompiler <caminho para ISCC.exe>`. `scripts/preparar-inno.ps1` prepara a versão do Inno Setup usada pelo GitHub Actions.
 
 Para recompilar a DLL, configure o projeto CMake em `plugin/` com MSVC x64, o SDK do OBS Studio 32.2.2, Qt 6.11 e `OBS_BROWSER_SOURCE` apontando para o código de obs-browser indicado no CMakeLists.

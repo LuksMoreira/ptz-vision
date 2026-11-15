@@ -28,4 +28,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = (Get-ChildItem -Path dist -File | Where-Object { $_.Extension -in '.exe','.zip' }).FullName
-          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "PTZ Vision $env:GITHUB_REF_NAME" --notes "Instalador executável e pacote ZIP do plugin para OBS Studio 32.2.2, além do aplicativo independente para Windows x64."
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "PTZ Vision $env:GITHUB_REF_NAME" --notes "Aplicativo desktop independente e plugin para OBS Studio 32.2.2, com instaladores executáveis e pacotes ZIP para Windows x64."

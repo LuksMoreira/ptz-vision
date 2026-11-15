@@ -3,8 +3,10 @@ param(
     [string]$OutDir,
     [string]$NodeLicense,
     [string]$InnoCompiler,
+    [string]$DesktopSdk,
+    [string]$WebViewBootstrapper,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$SetupVersion = '1.1.1'
+    [string]$SetupVersion = '1.2.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -48,6 +50,7 @@ Copy-Item -LiteralPath "$root/installer/Instalar-PTZ-Vision.cmd" -Destination $o
 Copy-Item -LiteralPath "$root/installer/Abrir-PTZ-Vision.cmd" -Destination $desktop
 Copy-Item -LiteralPath "$root/README.md" -Destination $obs
 Copy-Item -LiteralPath "$root/README.md" -Destination $desktop
+& (Join-Path $PSScriptRoot 'compilar-desktop.ps1') -OutDir $desktop -SdkPackage $DesktopSdk
 
 Compress-Archive -Path "$obs/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-OBS-Windows-x64.zip') -Force
 Compress-Archive -Path "$desktop/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-Desktop-Windows-x64.zip') -Force
@@ -55,5 +58,16 @@ Compress-Archive -Path "$desktop/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vis
 if ($InnoCompiler) {
     $compiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
     & $compiler "/DPluginSource=$obs/ptz-vision" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-OBS.iss"
+    if ($LASTEXITCODE -ne 0) { throw "O Inno Setup retornou código $LASTEXITCODE." }
+    if (!$WebViewBootstrapper) {
+        $WebViewBootstrapper = Join-Path $stage 'MicrosoftEdgeWebview2Setup.exe'
+        Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $WebViewBootstrapper
+    }
+    $WebViewBootstrapper = (Resolve-Path -LiteralPath $WebViewBootstrapper).Path
+    $signature = Get-AuthenticodeSignature -LiteralPath $WebViewBootstrapper
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)') {
+        throw 'A assinatura do instalador WebView2 da Microsoft é inválida.'
+    }
+    & $compiler "/DDesktopSource=$desktop" "/DWebViewBootstrapper=$WebViewBootstrapper" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-Desktop.iss"
     if ($LASTEXITCODE -ne 0) { throw "O Inno Setup retornou código $LASTEXITCODE." }
 }
