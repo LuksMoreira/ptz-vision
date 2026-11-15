@@ -1,11 +1,11 @@
 param([Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference = 'Stop'
 $Destination = [IO.Path]::GetFullPath($Destination)
-$download = Join-Path $env:TEMP 'ptz-innosetup-6.7.4.exe'
-$url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+$download = Join-Path $env:TEMP 'ptz-innosetup-6.4.3.exe'
+$url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_4_3/innosetup-6.4.3.exe'
 Invoke-WebRequest $url -OutFile $download
 if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne
-    'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') {
+    'f3c42116542c4cc57263c5ba6c4feabfc49fe771f2f98a79d2f7628b8762723b') {
     throw 'SHA-256 do Inno Setup não corresponde à versão esperada.'
 }
 $setup = Start-Process -FilePath $download -ArgumentList @(
