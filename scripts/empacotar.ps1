@@ -1,7 +1,10 @@
 param(
     [string]$Runtime,
     [string]$OutDir,
-    [string]$NodeLicense
+    [string]$NodeLicense,
+    [string]$InnoCompiler,
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$SetupVersion = '1.1.1'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -48,3 +51,9 @@ Copy-Item -LiteralPath "$root/README.md" -Destination $desktop
 
 Compress-Archive -Path "$obs/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-OBS-Windows-x64.zip') -Force
 Compress-Archive -Path "$desktop/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-Desktop-Windows-x64.zip') -Force
+
+if ($InnoCompiler) {
+    $compiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
+    & $compiler "/DPluginSource=$obs/ptz-vision" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-OBS.iss"
+    if ($LASTEXITCODE -ne 0) { throw "O Inno Setup retornou código $LASTEXITCODE." }
+}
