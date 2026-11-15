@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.28)
+project(ptz-vision LANGUAGES CXX)
+
+if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+  message(FATAL_ERROR "PTZ Vision requires an MSVC x64 build on Windows.")
+endif()
+
+find_package(libobs 32.2 REQUIRED CONFIG)
+find_package(obs-frontend-api REQUIRED CONFIG)
+find_package(Qt6 6.11 REQUIRED COMPONENTS Widgets)
+set(OBS_BROWSER_SOURCE "" CACHE PATH "OBS Browser source at 3f0a2cdf378939ebe3c6f9ab36d4ea100c25aac2")
+if(NOT EXISTS "${OBS_BROWSER_SOURCE}/panel/browser-panel.hpp")
+  message(FATAL_ERROR "Set OBS_BROWSER_SOURCE to the OBS Browser source directory.")
+endif()
+
+add_library(ptz-vision MODULE plugin.cpp)
+target_compile_features(ptz-vision PRIVATE cxx_std_20)
+target_compile_options(ptz-vision PRIVATE /utf-8 /Zc:__cplusplus)
+target_include_directories(ptz-vision PRIVATE "${OBS_BROWSER_SOURCE}/panel")
+target_link_libraries(ptz-vision PRIVATE OBS::libobs OBS::obs-frontend-api Qt6::Widgets winhttp)
+install(TARGETS ptz-vision RUNTIME DESTINATION ptz-vision/bin/64bit LIBRARY DESTINATION ptz-vision/bin/64bit)

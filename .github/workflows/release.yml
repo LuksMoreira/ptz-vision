@@ -1,0 +1,24 @@
+name: Pacotes Windows
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Empacotar
+        shell: pwsh
+        run: ./scripts/empacotar.ps1
+      - name: Publicar no GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $archives = (Get-ChildItem -Path dist -Filter '*.zip').FullName
+          gh release create $env:GITHUB_REF_NAME @archives --verify-tag --title "PTZ Vision $env:GITHUB_REF_NAME" --notes "Instalador para OBS Studio 32.2.2 e aplicativo independente para Windows x64."
