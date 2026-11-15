@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("PTZ Vision")]
 [assembly: AssemblyDescription("Controle de câmeras PTZ para Windows")]
 [assembly: AssemblyProduct("PTZ Vision")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
 
 internal static class Program
 {
@@ -190,20 +190,22 @@ internal sealed class VisionWindow : Form
         closing = true;
         monitor.Stop();
         monitor.Dispose();
-        try
-        {
-            var request = Request("release", "POST");
-            request.Headers["Origin"] = origin.GetLeftPart(UriPartial.Authority);
-            request.ContentLength = 0;
-            using (request.GetResponse()) { }
-        }
-        catch (WebException) { }
-
         if (ownedService != null)
         {
             try
             {
-                if (!ownedService.HasExited && !ObsMayUseService()) ownedService.Kill();
+                if (!ownedService.HasExited && !ObsMayUseService())
+                {
+                    try
+                    {
+                        var request = Request("release", "POST");
+                        request.Headers["Origin"] = origin.GetLeftPart(UriPartial.Authority);
+                        request.ContentLength = 0;
+                        using (request.GetResponse()) { }
+                    }
+                    catch (WebException) { }
+                    ownedService.Kill();
+                }
             }
             catch (InvalidOperationException) { }
             catch (System.ComponentModel.Win32Exception) { }

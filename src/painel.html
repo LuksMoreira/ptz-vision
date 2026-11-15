@@ -28,7 +28,11 @@
   .pad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; max-width:250px; margin:0 auto 16px; }
   .pad button { min-height:44px; }
   .pad button[data-axis] { font-size:1.22rem; }
-  .pad .up,.pad .down { grid-column:2; }
+  .pad .up { grid-area:1 / 2; }
+  .pad [data-direction="left"] { grid-area:2 / 1; }
+  .pad .stop { grid-area:2 / 2; }
+  .pad [data-direction="right"] { grid-area:2 / 3; }
+  .pad .down { grid-area:3 / 2; }
   .stop { color:#ffc2b4; background:#392829; border-color:#674343; }
   .zoom,.modes { display:flex; flex-wrap:wrap; gap:8px; }
   .zoom { margin-bottom:16px; }
@@ -53,6 +57,7 @@
   .settings .toggle input { width:auto; }
   .video-help { margin-top:22px; padding-top:16px; border-top:1px solid var(--border); display:grid; gap:8px; }
   .desktop-app .obs-video-help { display:none; }
+  .desktop-app main { padding-top:32px; }
   .settings button { justify-self:start; background:var(--accent); border-color:var(--accent); color:#102923; }
   .settings button:hover:not(:disabled) { background:#b0f5e4; }
   #settingsMessage { min-height:1.4em; }
