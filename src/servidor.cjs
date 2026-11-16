@@ -26,7 +26,7 @@ try {
 const address = '127.0.0.1';
 const port = Number(process.env.PTZ_VISION_PORT) || 8758;
 const origin = `http://${address}:${port}`;
-const html = fs.readFileSync(path.join(__dirname, 'painel.html'));
+const panelFile = path.join(__dirname, 'painel.html');
 const trackingModes = ['Off', 'Single_Track', 'Frame_Track'];
 const directions = { left: [1,3], right: [2,3], up: [3,1], down: [3,2], stop: [3,3] };
 const lens = {
@@ -203,11 +203,12 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, { 'X-PTZ-Vision': '1', 'Cache-Control': 'no-store' });
     return res.end();
   }
-  if (req.method === 'GET' && (req.url === '/' || req.url === '/obs')) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(html);
-  }
   try {
+    if (req.method === 'GET' && (req.url === '/' || req.url === '/obs')) {
+      const html = await fs.promises.readFile(panelFile);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
     if (req.method === 'GET' && req.url === '/settings') return json(200, settings());
     if (req.method === 'GET' && req.url === '/presets') return json(200, { camera:targetKey(), presets:cameraPresets() });
     if (req.method === 'GET' && req.url === '/devices') {

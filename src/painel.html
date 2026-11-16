@@ -15,10 +15,11 @@
   .status { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border); border-radius:30px; padding:8px 14px; font-size:.85rem; color:var(--muted); }
   .status::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
   .status[data-online="true"] { color:var(--accent); border-color:#3e6e66; background:#15312e; }
-  .layout { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
   section { display:flex; flex-direction:column; background:#171f26; border:1px solid var(--border); border-radius:18px; padding:22px; box-shadow:0 8px 22px #0002; }
-  .tracking { grid-column:1/-1; display:flex; flex-flow:row wrap; align-items:center; gap:12px 24px; }
-  .tracking h2,.tracking p { margin:0; }
+  .tracking p { margin-top:10px; }
+  .camera-details { align-items:center; padding-top:14px; border-top:1px solid var(--border); color:var(--muted); }
+  .camera-details p { margin:0; }
   button { font:inherit; font-size:.93rem; font-weight:600; color:inherit; background:#222f38; border:1px solid #394d59; border-radius:10px; padding:10px 12px; cursor:pointer; touch-action:manipulation; user-select:none; }
   button[data-axis] { touch-action:none; }
   button:hover:not(:disabled) { background:#30434e; border-color:#587481; }
@@ -80,22 +81,17 @@
   #presetMessage { min-height:1.4em; }
   #presetMessage[data-error="true"] { color:#ffd0bf; }
   .obs-dock main { padding:14px 12px 10px; }
-  .obs-dock header { align-items:center; margin-bottom:12px; padding-bottom:12px; gap:8px; }
-  .obs-dock h1 { display:none; }
-  .obs-dock header p { margin:0; font-size:.85rem; }
+  .obs-dock header { display:none; }
   .obs-dock .tabs { margin-bottom:12px; }
   .obs-dock .layout { grid-template-columns:1fr; gap:10px; }
   .obs-dock section { padding:14px; border-radius:12px; }
   .obs-dock h2 { margin-bottom:12px; }
-  .obs-dock .tracking h2 { margin:0; }
   .obs-dock footer { margin-top:12px; }
-  @media(max-width:900px) { .layout { grid-template-columns:1fr 1fr; } }
   @media(max-width:620px) { .layout,.presets form { grid-template-columns:1fr; } main { padding-inline:16px; } }
 </style>
 <main>
   <header>
-    <div><h1>PTZ Vision</h1><p>Controle de câmera <span id="cameraAddress"></span></p></div>
-    <span class="status" id="status">Consultando câmera…</span>
+    <h1>PTZ Vision</h1>
   </header>
   <nav class="tabs" aria-label="Painel">
     <button type="button" aria-pressed="true" aria-controls="controlsView">Controles</button>
@@ -123,6 +119,15 @@
       </div>
       <label for="zoom">Velocidade <input id="zoom" type="range" min="1" max="7" value="3"><output for="zoom">3</output></label>
     </section>
+    <section class="tracking">
+      <h2>Rastreamento da câmera</h2>
+      <div class="modes">
+        <button data-mode="Off" aria-pressed="false">Desligado</button>
+        <button data-mode="Single_Track" aria-pressed="false">Seguir pessoa</button>
+        <button data-mode="Frame_Track" aria-pressed="false">Enquadramento</button>
+      </div>
+      <p id="trackingStatus"></p>
+    </section>
     <section>
       <h2>Foco</h2>
       <div class="modes focus-modes" role="group" aria-label="Modo de foco">
@@ -134,15 +139,6 @@
         <button data-axis="focus" data-direction="far" disabled>Mais longe</button>
       </div>
       <label for="focus">Velocidade <input id="focus" type="range" min="1" max="7" value="3" disabled><output for="focus">3</output></label>
-    </section>
-    <section class="tracking">
-      <h2>Rastreamento da câmera</h2>
-      <div class="modes">
-        <button data-mode="Off" aria-pressed="false">Desligado</button>
-        <button data-mode="Single_Track" aria-pressed="false">Seguir pessoa</button>
-        <button data-mode="Frame_Track" aria-pressed="false">Enquadramento</button>
-      </div>
-      <p id="trackingStatus"></p>
     </section>
   </div>
   <footer><span>Segure para mover. Solte para parar. Use as setas, +, − ou Esc.</span>
@@ -226,6 +222,10 @@
       <input id="streamUri" aria-label="URL RTSP para o OBS" readonly hidden>
     </div>
   </section>
+  <footer class="camera-details">
+    <p>Controle de câmera <span id="cameraAddress"></span></p>
+    <span class="status" id="status">Consultando câmera…</span>
+  </footer>
 </main>
 <script>
   if (location.pathname === '/obs') document.body.classList.add('obs-dock');
