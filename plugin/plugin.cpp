@@ -21,6 +21,19 @@ namespace {
 constexpr auto dockId = "ptz-vision";
 constexpr auto title = "PTZ Vision";
 constexpr auto dockUrl = "http://127.0.0.1:8758/obs";
+// A separately running PTZ Vision service may still serve the previous layout.
+constexpr auto fixLegacyPad = R"js(
+(() => {
+  const pad = document.querySelector('.pad');
+  const left = pad?.querySelector('[data-direction="left"]');
+  if (!left || getComputedStyle(left).gridColumnStart !== 'auto') return;
+  const positions = { up:'1 / 2', left:'2 / 1', stop:'2 / 2', right:'2 / 3', down:'3 / 2' };
+  for (const button of pad.querySelectorAll('button')) {
+    const position = positions[button.dataset.direction || button.id];
+    if (position) button.style.gridArea = position;
+  }
+})();
+)js";
 constexpr auto loopback = L"127.0.0.1";
 constexpr INTERNET_PORT port = 8758;
 
@@ -149,6 +162,7 @@ void connectPanel()
 				showFailure("O navegador do OBS não conseguiu abrir o painel.");
 				return;
 			}
+			widget->setStartupScript(fixLegacyPad);
 			panel->layout()->addWidget(widget);
 			message->hide();
 			blog(LOG_INFO, "[PTZ Vision] Painel conectado ao backend local.");
