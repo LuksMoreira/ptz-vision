@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("PTZ Vision")]
 [assembly: AssemblyDescription("Controle de câmeras PTZ para Windows")]
 [assembly: AssemblyProduct("PTZ Vision")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 internal static class Program
 {
@@ -35,6 +35,9 @@ internal sealed class VisionWindow : Form
     private bool closing;
     private bool busy;
     private bool offline;
+    private Rectangle boundsBeforeFullscreen;
+    private FormWindowState stateBeforeFullscreen;
+    private FormBorderStyle borderBeforeFullscreen;
 
     public VisionWindow()
     {
@@ -130,6 +133,20 @@ internal sealed class VisionWindow : Form
             await core.AddScriptToExecuteOnDocumentCreatedAsync("window.ptzVisionDesktop = true;");
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
+            core.ContainsFullScreenElementChanged += (sender, args) => {
+                if (core.ContainsFullScreenElement) {
+                    boundsBeforeFullscreen = Bounds;
+                    stateBeforeFullscreen = WindowState;
+                    borderBeforeFullscreen = FormBorderStyle;
+                    WindowState = FormWindowState.Normal;
+                    FormBorderStyle = FormBorderStyle.None;
+                    Bounds = Screen.FromControl(this).Bounds;
+                } else {
+                    FormBorderStyle = borderBeforeFullscreen;
+                    Bounds = boundsBeforeFullscreen;
+                    WindowState = stateBeforeFullscreen;
+                }
+            };
             core.NavigationStarting += (sender, args) => {
                 Uri target;
                 args.Cancel = !Uri.TryCreate(args.Uri, UriKind.Absolute, out target) ||

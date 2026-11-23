@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PTZ Vision</title>
+<link rel="stylesheet" href="/live.css">
 <style>
   :root { color-scheme:dark; font:16px Inter,"Segoe UI",sans-serif; background:#0e1317; color:#f0f5f6; --accent:#8debd4; --muted:#a2b5bf; --border:#30404a; }
   * { box-sizing:border-box; }
@@ -173,6 +174,7 @@
   </header>
   <nav class="tabs" aria-label="Painel">
     <button type="button" aria-pressed="true" aria-controls="controlsView">Controles</button>
+    <button type="button" aria-pressed="false" aria-controls="liveView">Live</button>
     <button type="button" aria-pressed="false" aria-controls="presetsView">Presets</button>
     <button type="button" aria-pressed="false" aria-controls="settingsView">Configurações</button>
   </nav>
@@ -220,6 +222,38 @@
   <footer><span>Segure para mover. Solte para parar. Use as setas, +, − ou Esc.</span>
     <a id="cameraLink" target="_blank" rel="noopener" hidden>Abrir painel da câmera ↗</a></footer>
   <p id="message" role="status"></p>
+  </div>
+  <div id="liveView" class="live-view" hidden>
+    <div class="live-stage">
+      <img id="liveVideo" class="live-video" hidden alt="Preview ao vivo da câmera">
+      <div class="live-shade"></div>
+      <div class="live-toolbar">
+        <div class="live-badges"><span class="live-badge" id="liveVideoStatus" data-live="false">Sem vídeo</span><span class="live-badge" id="livePtzStatus" data-live="false">PTZ desconectado</span></div>
+        <div class="live-actions"><button type="button" id="liveConnect">Conectar vídeo</button><button type="button" id="liveConfigure" aria-label="Configurar vídeo Live">Vídeo ⚙</button><button type="button" id="liveFullscreen">Tela cheia</button></div>
+      </div>
+      <div class="live-hint" id="liveHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3"/></svg><h2 id="liveHintTitle">Preview ao vivo</h2><p id="liveHintMessage">Configure o vídeo da câmera para acompanhar a imagem enquanto controla.</p><button type="button" id="liveConfigureHint">Configurar vídeo</button> <button type="button" id="liveDemo">Testar sem câmera</button></div>
+      <div class="live-reticle" aria-hidden="true"></div>
+      <div class="live-pan" id="livePanSlot"><div class="live-control-label">PAN / TILT</div></div>
+      <div class="live-zoom" id="liveZoomSlot"><div class="live-control-label">ZOOM</div></div>
+      <div class="live-center"><button type="button" id="liveStop">PARAR TUDO</button><button type="button" id="liveTracking" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>Tracking indisponível</span></button></div>
+      <div class="live-toast" id="liveToast" role="status" hidden></div>
+    </div>
+    <div class="live-config" id="liveConfig" hidden>
+      <div class="live-config-card" role="dialog" aria-modal="true" aria-labelledby="liveConfigTitle">
+        <div class="live-config-head"><h2 id="liveConfigTitle">Vídeo da câmera</h2><button type="button" id="liveConfigClose" aria-label="Fechar configuração de vídeo">×</button></div>
+        <form id="liveConfigForm">
+          <label>URL do vídeo<input id="liveUrl" type="url" maxlength="2048" placeholder="rtsp://192.168.1.100:554/caminho" autocomplete="off" spellcheck="false"></label>
+          <p>RTSP/RTSPS, HTTP(S), RTMP(S) ou SRT. Em ONVIF, deixe a URL vazia para consulta automática. Use os campos abaixo para credenciais.</p>
+          <div class="live-login"><label>Usuário<input id="liveUsername" maxlength="128" autocomplete="off" spellcheck="false"></label><label>Senha<input id="livePassword" type="password" maxlength="512" autocomplete="off"></label></div>
+          <p>Senha vazia mantém a salva para o mesmo endereço e usuário. A senha é protegida pelo usuário atual do Windows.</p>
+          <label class="live-clear"><input id="liveClearPassword" type="checkbox">Apagar senha salva</label>
+          <label>Transporte RTSP<select id="liveTransport"><option value="tcp">TCP · recomendado</option><option value="udp">UDP · alternativa</option></select></label>
+          <button type="button" id="liveDiscover">Consultar URL por ONVIF</button>
+          <button type="submit" id="liveSave">Salvar e conectar vídeo</button>
+          <p id="liveConfigMessage" role="status"></p>
+        </form>
+      </div>
+    </div>
   </div>
   <section class="settings presets" id="presetsView" hidden>
     <h2>Presets de posição</h2>
@@ -303,6 +337,7 @@
     <span class="status" id="status">Consultando câmera…</span>
   </footer>
 </main>
+<script src="/live-ui.js"></script>
 <script>
   if (location.pathname === '/obs') document.body.classList.add('obs-dock');
   if (window.ptzVisionDesktop) document.body.classList.add('desktop-app');
@@ -462,6 +497,7 @@
   attachJoystick('#panStick','pan'); attachJoystick('#zoomStick','zoom');
   setInterval(() => { if (joystickActive()) { joystickDirty = true; sendJoystick(); } },400);
   function renderCompactTracking() {
+    if (window.ptzUpdateLive) window.ptzUpdateLive();
     const button = document.querySelector('#compactTracking');
     if (!button) return;
     const enabled = !!currentTracking && currentTracking !== 'Off';
@@ -600,7 +636,7 @@
     joystickDirty = true; sendJoystick();
   }
   window.addEventListener('keydown', event => {
-    if (controls.hidden || saving) return;
+    if ((controls.hidden && document.querySelector('#liveView').hidden) || saving) return;
     if (event.key === 'Escape') { release(); stop(); return; }
     if (event.target.matches('input,select') || !Object.hasOwn(keys, event.key) || held || pendingStop || changingMode || presetBusy) return;
     event.preventDefault();
@@ -703,7 +739,8 @@
     if (view !== controls.id) release();
     if (view === settingsView.id && settingsView.hidden) fillSettings();
     tabs.forEach(button => button.setAttribute('aria-pressed', button === tab));
-    [controls, settingsView, presetsView, document.querySelector('#advancedView')].filter(Boolean).forEach(panel => { panel.hidden = panel.id !== view; });
+    [controls, settingsView, presetsView, document.querySelector('#advancedView'), document.querySelector('#liveView')].filter(Boolean).forEach(panel => { panel.hidden = panel.id !== view; });
+    window.dispatchEvent(new CustomEvent('ptz:view',{detail:view}));
     if (view === presetsView.id && !presetBusy) loadPresets();
   });
   function showPresetMessage(text, error = false) {
@@ -803,6 +840,7 @@
       cameraInput.readOnly = false;
     }
   };
+  if (window.initLiveView) window.initLiveView({request,getConnection:()=>activeConnection,getTracking:()=>currentTracking,isBusy:()=>changingMode||saving||presetBusy,changeTracking:()=>changeMode('tracking',currentTracking==='Off'?'Single_Track':'Off',updateMode),release,stop});
   showConnectionFields();
   request('/settings').then(data => {
     if (activeConnection || saving) return;

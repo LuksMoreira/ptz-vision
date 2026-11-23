@@ -89,3 +89,20 @@ O app e o plugin compartilham a configuração em `%LOCALAPPDATA%\RunpuPTZ\confi
 - Para gerar também os instaladores executáveis, passe `-InnoCompiler <caminho para ISCC.exe>`. `scripts/preparar-inno.ps1` prepara a versão do Inno Setup usada pelo GitHub Actions.
 
 Para recompilar a DLL, configure o projeto CMake em `plugin/` com MSVC x64, o SDK do OBS Studio 32.2.2, Qt 6.11 e `OBS_BROWSER_SOURCE` apontando para o código de obs-browser indicado no CMakeLists.
+
+
+## Desktop 1.4 — aba Live para touchscreen
+
+A aba **Live** exibe o vídeo com controles translúcidos sobre a imagem: pan/tilt à esquerda, zoom vertical à direita e tracking liga/desliga no centro. Os joysticks voltam ao centro ao soltar, aceitam dois toques simultâneos e continuam visíveis sem câmera. **Tela cheia** ocupa o monitor atual; Escape sai. As abas Controles, Presets e Configurações continuam disponíveis.
+
+Em **Live → Vídeo**, informe a URL do stream e, se necessário, usuário e senha em campos separados. Em conexões ONVIF, **Consultar ONVIF** busca a URL anunciada pela câmera. Prefira RTSP/TCP em Wi-Fi; UDP também é selecionável. O preview usa FFmpeg independente e suporta fontes RTSP/RTSPS, HTTP/HTTPS (incluindo MJPEG/HLS), RTMP/RTMPS e SRT, conforme codec e autenticação suportados pelo FFmpeg. Isso amplia a compatibilidade, mas não garante todos os modelos ou formatos proprietários. Câmeras USB ainda usam UVC para controle; este preview recebe URLs de rede.
+
+A imagem é convertida localmente para MJPEG, até 1280×720/20 fps, sem áudio. Prefira o substream da câmera para reduzir carga e atraso. Senhas são protegidas pelo Windows DPAPI do usuário atual e não retornam pela API. O preview encerra após sair da aba; não grava vídeo. O serviço continua restrito ao computador local. Tracking depende do suporte nativo Runpu já implementado: o preview não acrescenta tracking universal.
+
+**Testar sem câmera** mostra um padrão animado identificado como demonstração e permite experimentar a interface offline. A aba Live é da versão desktop; o dock OBS mantém o bloco compacto.
+
+### Compilar e validar Live
+
+O empacotamento inclui FFmpeg LGPL como executável separado. `scripts/preparar-video.ps1` fixa versão e SHA-256 e inclui licença e links dos fontes. Para usar o binário auditado já extraído, defina `PTZ_FFMPEG_BUILD` antes de empacotar. Não adicione esse binário ao Git.
+
+`node --test tests/joystick.test.cjs tests/live.test.cjs` valida vetores, watchdog, URLs, DPAPI e streaming/encerramento com FFmpeg quando `PTZ_TEST_FFMPEG` está definido. `tests/test_joystick_ui.py` valida desktop e OBS. `tests/test_live_ui.py` usa Playwright e MediaMTX para simular RTSP H.264 e H.265, validar o vídeo no navegador e os controles em paisagem/retrato. Configure `PTZ_TEST_FFMPEG`, `PTZ_TEST_MEDIAMTX`, opcionalmente `PTZ_TEST_NODE`, `PTZ_CHROME` e `PTZ_SCREENSHOT_DIR`.

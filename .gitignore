@@ -15,3 +15,5 @@ ptz-vision-assinatura/
 /ANDROID_KEYSTORE
 /PTZ-Vision-Android.apk
 __pycache__/
+ffmpeg.exe
+preview.json

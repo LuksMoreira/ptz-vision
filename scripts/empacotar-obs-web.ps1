@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Runtime,[Parameter(Mandatory)][string]$NodeLicense,[string]$OutDir)
+﻿param([Parameter(Mandatory)][string]$Runtime,[Parameter(Mandatory)][string]$NodeLicense,[string]$OutDir)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if(!$OutDir){$OutDir=Join-Path $root 'dist'}
@@ -9,13 +9,14 @@ $stage=Join-Path ([IO.Path]::GetTempPath()) ('ptz-obs-web-'+[Guid]::NewGuid())
 $runtimeDir=Join-Path $stage 'runtime'
 New-Item -ItemType Directory -Force -Path $stage,$runtimeDir,$OutDir | Out-Null
 Copy-Item -Path "$root/obs-web/*" -Destination $stage -Recurse
-foreach($name in @('servidor.cjs','conexoes.cjs','joystick.cjs','painel.html')){Copy-Item -LiteralPath (Join-Path "$root/src" $name) -Destination $runtimeDir}
+foreach($name in @('servidor.cjs','conexoes.cjs','joystick.cjs','painel.html','live.cjs','live.css','live-ui.js')){Copy-Item -LiteralPath (Join-Path "$root/src" $name) -Destination $runtimeDir}
 Copy-Item -LiteralPath "$root/node_modules" -Destination $runtimeDir -Recurse
 Copy-Item -LiteralPath "$root/plugin/camera-bridge.exe" -Destination $runtimeDir
 Copy-Item -LiteralPath $Runtime -Destination (Join-Path $runtimeDir 'node.exe')
 Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $runtimeDir 'Node-LICENSE.txt')
 Copy-Item -LiteralPath "$root/LICENSE" -Destination (Join-Path $runtimeDir 'LICENSE.txt')
 if(Test-Path -LiteralPath "$root/plugin/runtime-licenses"){Copy-Item -LiteralPath "$root/plugin/runtime-licenses" -Destination $runtimeDir -Recurse}
+& (Join-Path $PSScriptRoot 'preparar-video.ps1') -Destination $runtimeDir
 Compress-Archive -Path "$stage/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-OBS-Web-Windows-x64.zip') -Force
 Write-Output "Pacote: $(Join-Path $OutDir 'PTZ-Vision-OBS-Web-Windows-x64.zip')"
 Write-Output "Stage: $stage"

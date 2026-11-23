@@ -8,10 +8,16 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { bridge, viscaTransport, uvcDriver, onvifDriver } = require('./conexoes.cjs');
 const { readVector, panPacket, zoomPacket } = require('./joystick.cjs');
+const { LiveProfile, LivePreview } = require('./live.cjs');
 const run = promisify(execFile);
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
 const settingsFile = path.join(settingsDir, 'config.json');
+const liveProfile = new LiveProfile(settingsDir);
+const liveReady = liveProfile.load();
+// Retain the startup error for the preview API without crashing camera controls.
+liveReady.catch(() => {});
+const livePreview = new LivePreview();
 let connection = { mode:'visca-tcp', host:defaultCamera, port:5678, runpu:true };
 let presets = [];
 try {
@@ -227,10 +233,25 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
   try {
+    const liveUrl = new URL(req.url, origin);
+    if (req.method === 'GET' && liveUrl.pathname.startsWith('/live/')) {
+      if (req.headers['sec-fetch-site'] === 'cross-site') return json(403, {});
+      if (liveUrl.pathname === '/live/settings') { await liveReady;return json(200,liveProfile.public()); }
+      if (liveUrl.pathname === '/live/status') return json(200,livePreview.status());
+      if (liveUrl.pathname === '/live/video') {
+        if (!livePreview.attach(liveUrl.searchParams.get('session'),res)) return json(404,{error:'Reconecte o preview.'});
+        return;
+      }
+    }
     if (req.method === 'GET' && (req.url === '/' || req.url === '/obs')) {
       const html = await fs.promises.readFile(panelFile);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
+    }
+    if (req.method === 'GET' && ['/live.css','/live-ui.js'].includes(req.url)) {
+      const file=await fs.promises.readFile(path.join(__dirname,req.url.slice(1)));
+      res.writeHead(200,{'Content-Type':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
+      return res.end(file);
     }
     if (req.method === 'GET' && req.url === '/settings') return json(200, settings());
     if (req.method === 'GET' && req.url === '/presets') return json(200, { camera:targetKey(), presets:cameraPresets() });
@@ -260,6 +281,26 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method !== 'POST' || req.headers.origin !== origin) return json(404, {});
     const url = new URL(req.url, origin);
+    if (url.pathname === '/live/settings') {
+      await liveReady;
+      if (!req.headers['content-type']?.startsWith('application/json')) return json(400,{error:'Configuração de vídeo inválida.'});
+      let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>8192)return json(413,{error:'Configuração muito grande.'});}
+      const result=await liveProfile.save(JSON.parse(body));
+      livePreview.stop();return json(200,result);
+    }
+    if (url.pathname === '/live/start') {
+      await liveReady;
+      const source=await liveProfile.source(()=>serialize(async()=>{
+        if(!driver.stream)throw new Error('Informe a URL do vídeo ou selecione ONVIF para consulta automática.');
+        return driver.stream();
+      }),connection.host);
+      const session=livePreview.start(source);
+      return json(200,{video:`/live/video?session=${session}`});
+    }
+    if (url.pathname === '/live/demo') {
+      const session=livePreview.start({demo:true});
+      return json(200,{video:`/live/video?session=${session}`,demo:true});
+    }
     if (url.pathname === '/release') {
       await serialize(async () => {
         if (timers.joystick) await stopAll();
@@ -313,6 +354,7 @@ const server = http.createServer(async (req, res) => {
         if (driver.close) await driver.close().catch(() => {});
         connection = candidate;
         driver = createDriver(connection);
+        livePreview.stop();
         return settings();
       });
       return json(200, saved);
@@ -389,3 +431,6 @@ server.listen(port, address, () => {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', origin], { windowsHide: true });
   }
 });
+
+process.on('exit',()=>livePreview.stop());
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{livePreview.stop();server.close();process.exit(0);});
