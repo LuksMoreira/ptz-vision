@@ -22,18 +22,19 @@ with sync_playwright() as p:
         errors, calls = [], []
         page.on('pageerror', lambda e: errors.append(str(e)))
         config = {'mode':'visca-tcp','host':'192.168.1.100','port':5678,'runpu':False}
+        camera_state = {'online': True}
         def respond(request):
             u = urlparse(request.request.url)
             if request.request.method == 'POST': calls.append(u.path + ('?' + u.query if u.query else ''))
             if u.path in ['/', '/obs']: request.fulfill(content_type='text/html',body=panel); return
             data = {}
             if u.path == '/settings': data = {'camera':config['host'],'id':config['host'],'connection':config}
-            elif u.path == '/status': data = {'camera':config['host'],'id':config['host'],'connection':config,'ptz':True,'axes':[True]*4,'focus':'manual','tracking':None,'presetSupport':True}
+            elif u.path == '/status': data = {'camera':config['host'],'id':config['host'],'connection':config,'ptz':camera_state['online'],'axes':[camera_state['online']]*4,'focus':'manual' if camera_state['online'] else None,'tracking':None,'presetSupport':camera_state['online']}
             elif u.path == '/presets': data = {'camera':config['host'],'presets':[]}
             request.fulfill(content_type='application/json',body=json.dumps(data))
         page.route('http://127.0.0.1:8758/**', respond)
         page.goto('http://127.0.0.1:8758'+route)
-        page.wait_for_function("document.querySelector('#panStick').getAttribute('aria-disabled')==='false'")
+        page.wait_for_function("document.querySelector('#status').dataset.online==='true'")
         assert page.locator('[data-axis=pan]').count() == 0
         assert page.locator('[data-axis=zoom]').count() == 0
         box = page.locator('#panStick').bounding_box()
@@ -76,6 +77,25 @@ with sync_playwright() as p:
             for w in [340,550]:
                 page.set_viewport_size({'width':w,'height':900})
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'OBS {w}px overflow'
+        page.locator('[aria-controls=controlsView]').click()
+        camera_state['online'] = False
+        page.evaluate('refresh()')
+        page.wait_for_function("document.querySelector('#status').dataset.online==='false'")
+        assert page.locator('#panStick').get_attribute('aria-disabled')=='false'
+        assert page.locator('#zoomStick').get_attribute('aria-disabled')=='false'
+        before = len(vectors(calls))
+        for selector in ['#panStick','#zoomStick']:
+            b=page.locator(selector).bounding_box();cx=b['x']+b['width']/2;cy=b['y']+b['height']/2
+            page.mouse.move(cx,cy);page.mouse.down();page.mouse.move(cx,cy-25);page.wait_for_timeout(500)
+            assert page.locator(selector+' .thumb').evaluate('(e)=>e.style.transform')!='translate(0px, 0px)',name+' offline thumb can move'
+            page.mouse.up();page.wait_for_timeout(180)
+            assert page.locator(selector+' .thumb').evaluate('(e)=>e.style.transform')=='translate(0px, 0px)',name+' offline spring return'
+        assert len(vectors(calls))==before,name+' offline joystick must not send camera requests'
+        camera_state['online']=True;page.evaluate('refresh()')
+        page.wait_for_function("document.querySelector('#status').dataset.online==='true'")
+        page.keyboard.down('ArrowRight');page.wait_for_timeout(100);page.keyboard.up('ArrowRight');page.wait_for_timeout(100)
+        assert len(vectors(calls))>before,name+' reconnect resumes camera commands'
+        assert not errors,errors
         page.close()
         print('PASS',name,': diagonal, spring return, bidirectional zoom, multitouch release, keyboard, settings and responsive layout')
     browser.close()

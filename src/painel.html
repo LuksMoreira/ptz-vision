@@ -134,7 +134,7 @@
   <div class="layout">
     <section>
       <h2>Pan e tilt</h2>
-      <div class="joystick" id="panStick" role="group" tabindex="0" aria-disabled="true" aria-label="Joystick pan e tilt. Arraste para mover; solte para parar. Setas do teclado também controlam.">
+      <div class="joystick" id="panStick" role="group" tabindex="0" aria-disabled="false" aria-label="Joystick pan e tilt. Arraste para mover; solte para parar. Setas do teclado também controlam.">
         <i class="axis-line horizontal"></i><i class="axis-line vertical"></i><span class="thumb"></span>
       </div>
       <p class="joystick-hint">Arraste para mover · solte para parar</p>
@@ -142,7 +142,7 @@
     </section>
     <section>
       <h2>Zoom óptico</h2>
-      <div class="zoom-joystick" id="zoomStick" role="slider" tabindex="0" aria-valuemin="-7" aria-valuemax="7" aria-valuenow="0" aria-disabled="true" aria-label="Zoom. Arraste para cima para aproximar e para baixo para afastar. Solte para parar.">
+      <div class="zoom-joystick" id="zoomStick" role="slider" tabindex="0" aria-valuemin="-7" aria-valuemax="7" aria-valuenow="0" aria-disabled="false" aria-label="Zoom. Arraste para cima para aproximar e para baixo para afastar. Solte para parar.">
         <span class="zoom-mark plus">+</span><span class="zoom-mark minus">−</span><span class="thumb"></span>
       </div>
       <p class="joystick-hint">Cima aproxima · baixo afasta</p>
@@ -289,7 +289,7 @@
   const presetMessage = document.querySelector('#presetMessage');
   let presetsCamera, presetBusy = false, presetRevision = 0;
   let activeConnection, cameraKey, statusRevision = 0, saving = false;
-  let axes = [false,false,false,false], presetSupport = false;
+  let axes = [false,false,false,false], presetSupport = false, cameraOnline = false;
   let held, heartbeat, pendingMove, pendingStop, changingMode = false;
 
   async function request(url, post = false) {
@@ -303,19 +303,23 @@
   let joystickPending = null, joystickDirty = false;
   function joystickActive() { return Object.values(joystickVector).some(value => value !== 0); }
   function updateJoystickAvailability() {
-    document.querySelector('#panStick').setAttribute('aria-disabled', !(axes[0] || axes[1]));
-    document.querySelector('#zoomStick').setAttribute('aria-disabled', !axes[2]);
+    document.querySelector('#panStick').setAttribute('aria-disabled', 'false');
+    document.querySelector('#zoomStick').setAttribute('aria-disabled', 'false');
   }
   async function sendJoystick() {
     if (joystickPending || pendingStop || !joystickDirty) return;
     joystickDirty = false;
-    const query = new URLSearchParams(Object.fromEntries(Object.entries(joystickVector).map(([key,value]) => [key,value.toFixed(3)])));
+    if (!cameraOnline) return;
+    const supported = {x:axes[0] ? joystickVector.x : 0, y:axes[1] ? joystickVector.y : 0, z:axes[2] ? joystickVector.z : 0};
+    const query = new URLSearchParams(Object.fromEntries(Object.entries(supported).map(([key,value]) => [key,value.toFixed(3)])));
     try {
       joystickPending = request(`/joystick?${query}`, true);
       await joystickPending;
     } catch (error) {
-      message.textContent = error.message;
-      releaseJoysticks(false);
+      message.textContent = 'Câmera desconectada. Os joysticks continuam livres para testar.';
+      statusLabel.dataset.online = false;
+      statusLabel.textContent = 'Câmera desconectada';
+      cameraOnline = false;
       joystickDirty = false;
       request('/stop', true).catch(() => {});
     } finally {
@@ -350,8 +354,8 @@
       const value = n => Math.abs(n) < .12 ? 0 : Math.sign(n) * (Math.abs(n) - .12) / .88;
       if (kind === 'pan') {
         const limit = document.querySelector('#pan').value / 18;
-        joystickVector.x = axes[0] ? value(dx/radius)*limit : 0;
-        joystickVector.y = axes[1] ? value(-dy/radius)*limit : 0;
+        joystickVector.x = value(dx/radius)*limit;
+        joystickVector.y = value(-dy/radius)*limit;
       } else {
         joystickVector.z = value(-dy/radius)*document.querySelector('#zoom').value/7;
         element.setAttribute('aria-valuenow',Math.round(joystickVector.z*7));
@@ -418,6 +422,9 @@
       statusLabel.textContent = `${protocolName} ${data.ptz ? 'conectado' : 'indisponível'}`;
       statusLabel.title = data.failure || '';
       axes = data.axes;
+      cameraOnline = data.ptz === true;
+      if (!cameraOnline) message.textContent = 'Câmera desconectada. Os joysticks continuam livres para testar.';
+      else if (message.textContent === 'Câmera desconectada. Os joysticks continuam livres para testar.') message.textContent = '';
       updateJoystickAvailability();
       const byDirection = {left:0,right:0,up:1,down:1,in:2,out:2};
       for (const button of moves) {
@@ -434,6 +441,7 @@
       statusLabel.dataset.online = false;
       statusLabel.textContent = 'Painel desconectado';
       axes = [false,false,false,false];
+      cameraOnline = false;
       updateJoystickAvailability();
     }
   }
@@ -498,9 +506,6 @@
     joystickVector.x = ((joystickKeys.has('ArrowRight') ? 1 : 0) - (joystickKeys.has('ArrowLeft') ? 1 : 0)) * document.querySelector('#pan').value / 18;
     joystickVector.y = ((joystickKeys.has('ArrowUp') ? 1 : 0) - (joystickKeys.has('ArrowDown') ? 1 : 0)) * document.querySelector('#pan').value / 18;
     joystickVector.z = ((joystickKeys.has('+') || joystickKeys.has('=') ? 1 : 0) - (joystickKeys.has('-') ? 1 : 0)) * document.querySelector('#zoom').value / 7;
-    if (!axes[0]) joystickVector.x = 0;
-    if (!axes[1]) joystickVector.y = 0;
-    if (!axes[2]) joystickVector.z = 0;
     joystickDirty = true; sendJoystick();
   }
   window.addEventListener('keydown', event => {
