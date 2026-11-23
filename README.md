@@ -1,5 +1,7 @@
 # PTZ Vision
 
+**Versão atual:** [PTZ Vision 1.4.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.4.0).
+
 Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
 ## Android — Lenovo Tab P11
@@ -45,7 +47,7 @@ A integração também foi instalada e verificada em **OBS Studio 32.1.2 no Wind
 
 O aplicativo desktop e o painel do OBS compartilham os novos controles: joystick de pan/tilt com diagonais e velocidade proporcional ao deslocamento, e zoom vertical que volta ao centro ao soltar. Os limites de velocidade continuam ajustáveis. Os controles funcionam por mouse ou toque; telas multitoque permitem usar pan/tilt e zoom simultaneamente. As setas do teclado controlam pan/tilt e as teclas `+`/`−` controlam zoom. O botão **Parar tudo**, a troca de aba, a perda de foco e o watchdog interrompem os movimentos.
 
-VISCA TCP/UDP/Sony e VISCA serial enviam velocidades independentes de pan/tilt; ONVIF envia velocidades combinadas; USB UVC respeita os passos e eixos que o driver expõe. A alteração dos joysticks não adiciona preview de vídeo às versões Windows; o preview RTSP em tela cheia continua disponível na versão Android.
+VISCA TCP/UDP/Sony e VISCA serial enviam velocidades independentes de pan/tilt; ONVIF envia velocidades combinadas; USB UVC respeita os passos e eixos que o driver expõe. O desktop Windows 1.4 oferece preview de rede na aba Live, com controles sobrepostos e tela cheia. No dock OBS Web, configure o vídeo como fonte do próprio OBS. O Android também mantém seu preview RTSP.
 
 Feche o PTZ Vision e o OBS antes de substituir os arquivos, para que o serviço local seja reiniciado com a interface nova.
 
