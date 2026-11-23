@@ -248,7 +248,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
     }
-    if (req.method === 'GET' && ['/live.css','/live-ui.js'].includes(req.url)) {
+    if (req.method === 'GET' && ['/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
       const file=await fs.promises.readFile(path.join(__dirname,req.url.slice(1)));
       res.writeHead(200,{'Content-Type':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
       return res.end(file);

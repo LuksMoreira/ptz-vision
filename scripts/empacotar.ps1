@@ -6,7 +6,7 @@
     [string]$DesktopSdk,
     [string]$WebViewBootstrapper,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$SetupVersion = '1.4.0'
+    [string]$SetupVersion = '1.5.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -38,7 +38,7 @@ $bin = Join-Path $obs 'ptz-vision/bin/64bit'
 $desktop = Join-Path $stage 'desktop'
 New-Item -ItemType Directory -Path $data,$bin,$desktop -Force | Out-Null
 foreach ($destination in @($data, $desktop)) {
-    Copy-Item -LiteralPath "$root/src/servidor.cjs","$root/src/painel.html","$root/src/conexoes.cjs","$root/src/joystick.cjs","$root/src/live.cjs","$root/src/live.css","$root/src/live-ui.js",
+    Copy-Item -LiteralPath "$root/src/servidor.cjs","$root/src/painel.html","$root/src/conexoes.cjs","$root/src/joystick.cjs","$root/src/live.cjs","$root/src/live.css","$root/src/live-ui.js","$root/src/layout-editor.js","$root/src/layout-editor.css",
         "$root/plugin/camera-bridge.exe" -Destination $destination
     Copy-Item -LiteralPath "$root/node_modules" -Destination $destination -Recurse
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $destination 'Node-LICENSE.txt')

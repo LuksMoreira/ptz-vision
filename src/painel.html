@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PTZ Vision</title>
 <link rel="stylesheet" href="/live.css">
+<link rel="stylesheet" href="/layout-editor.css">
 <style>
   :root { color-scheme:dark; font:16px Inter,"Segoe UI",sans-serif; background:#0e1317; color:#f0f5f6; --accent:#8debd4; --muted:#a2b5bf; --border:#30404a; }
   * { box-sizing:border-box; }
@@ -167,6 +168,21 @@
   .obs-dock #advancedView .focus-section { padding:14px 0 0;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;box-shadow:none; }
   .obs-dock #advancedView .focus-section h2 { margin-bottom:12px;font-size:13px; }
   @media(max-width:230px){.obs-dock #controlsView .layout{gap:12px;padding-inline:12px}.obs-dock #compactTracking{font-size:10px;gap:4px}.obs-dock .compact-footer{padding-inline:8px;gap:6px}}
+
+  /* Fill the available OBS dock; adapt to short, wide docks as well. */
+  .obs-dock main,.obs-dock.compact-details main { width:100%;max-width:none; }
+  .obs-dock .compact-head { height:32px;padding-inline:10px; }
+  .obs-dock #controlsView .layout { grid-template-columns:minmax(0,1fr) var(--obs-zoom,48px);gap:var(--obs-gap,16px);padding:8px 12px; }
+  .obs-dock .joystick { width:var(--obs-stick,114px);height:var(--obs-stick,114px);max-width:100%; }
+  .obs-dock .zoom-joystick { width:var(--obs-zoom,48px);height:var(--obs-stick,114px); }
+  .obs-dock .joystick .thumb { width:37%;height:37%;left:31.5%;top:31.5%; }
+  .obs-dock .zoom-joystick .thumb { width:72%;height:auto;aspect-ratio:1;left:14%;top:50%;translate:0 -50%; }
+  .obs-dock #compactMenu { min-width:min(185px,calc(100vw - 16px));max-width:calc(100vw - 16px); }
+  .obs-dock.obs-wide:not(.compact-details) #controlsView { display:grid;grid-template-columns:minmax(0,1fr) 140px;align-items:center; }
+  .obs-dock.obs-wide .compact-footer { flex-direction:column;padding:8px 12px 8px 0; }
+  .obs-dock.obs-wide #compactTracking { flex:none;width:100%; }
+  .obs-dock.obs-wide .compact-footer #stop { align-self:center; }
+  .obs-dock.obs-wide #message { grid-column:1/-1; }
 </style>
 <main>
   <header>
@@ -229,7 +245,7 @@
       <div class="live-shade"></div>
       <div class="live-toolbar">
         <div class="live-badges"><span class="live-badge" id="liveVideoStatus" data-live="false">Sem vídeo</span><span class="live-badge" id="livePtzStatus" data-live="false">PTZ desconectado</span></div>
-        <div class="live-actions"><button type="button" id="liveConnect">Conectar vídeo</button><button type="button" id="liveConfigure" aria-label="Configurar vídeo Live">Vídeo ⚙</button><button type="button" id="liveFullscreen">Tela cheia</button></div>
+        <div class="live-actions"><button type="button" id="liveConnect">Conectar vídeo</button><button type="button" id="liveConfigure" aria-label="Configurar vídeo Live">Vídeo ⚙</button><button type="button" id="liveLayout" aria-label="Ajustar joysticks">Controles ⚙</button><button type="button" id="liveFullscreen">Tela cheia</button></div>
       </div>
       <div class="live-hint" id="liveHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3"/></svg><h2 id="liveHintTitle">Preview ao vivo</h2><p id="liveHintMessage">Configure o vídeo da câmera para acompanhar a imagem enquanto controla.</p><button type="button" id="liveConfigureHint">Configurar vídeo</button> <button type="button" id="liveDemo">Testar sem câmera</button></div>
       <div class="live-reticle" aria-hidden="true"></div>
@@ -337,11 +353,24 @@
     <span class="status" id="status">Consultando câmera…</span>
   </footer>
 </main>
+<script src="/layout-editor.js"></script>
 <script src="/live-ui.js"></script>
 <script>
   if (location.pathname === '/obs') document.body.classList.add('obs-dock');
   if (window.ptzVisionDesktop) document.body.classList.add('desktop-app');
   const obsCompact = document.body.classList.contains('obs-dock');
+  if(obsCompact) {
+    function fitObsDock() {
+      release();const w=innerWidth,h=innerHeight,wide=w>=350&&h<240;
+      document.body.classList.toggle('obs-wide',wide);
+      const available=w-(wide?140:0),gap=available<230?10:18;
+      let size=Math.max(48,Math.min(240,h-(wide?70:114),available-24-gap-40));
+      let zoom=Math.max(32,Math.min(76,size*.36));size=Math.max(48,Math.min(size,available-24-gap-zoom));
+      document.body.style.setProperty('--obs-stick',size+'px');document.body.style.setProperty('--obs-zoom',zoom+'px');document.body.style.setProperty('--obs-gap',gap+'px');
+    }
+    // Initialize after controller state has been declared below.
+    window.addEventListener('resize',fitObsDock);requestAnimationFrame(fitObsDock);
+  }
   if (obsCompact) {
     const main = document.querySelector('main');
     document.querySelector('#panStick').closest('section').querySelector('h2').textContent='Pan / Tilt';

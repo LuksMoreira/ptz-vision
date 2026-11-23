@@ -1,14 +1,14 @@
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.4.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.4.0).
+**Versão atual:** [PTZ Vision 1.5.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.5.0).
 
 Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
 ## Android — Lenovo Tab P11
 
-A versão Android 1.1.0 mostra o preview RTSP em tela cheia, com controles translúcidos por cima da imagem, e controla a câmera diretamente pelo Wi-Fi. Requer Android 8.0 ou superior.
+A versão Android 1.2.0 mostra o preview RTSP em tela cheia, com controles translúcidos por cima da imagem, e controla a câmera diretamente pelo Wi-Fi. Requer Android 8.0 ou superior.
 
-- [Baixar APK Android 1.1.0](android/apk/PTZ-Vision-Android.apk?raw=true).
+- [Baixar APK Android 1.2.0](android/apk/PTZ-Vision-Android.apk?raw=true).
 - [Instruções, recursos e limitações](android/LEIA-ME.txt).
 - [Código-fonte Android](android/), [testes de protocolos](android/tests/NetworkTests.java) e [testes da interface](android/tests/test_ui.py).
 - [SHA-256 do APK](android/apk/SHA256SUMS).
@@ -108,3 +108,14 @@ A imagem é convertida localmente para MJPEG, até 1280×720/20 fps, sem áudio.
 O empacotamento inclui FFmpeg LGPL como executável separado. `scripts/preparar-video.ps1` fixa versão e SHA-256 e inclui licença e links dos fontes. Para usar o binário auditado já extraído, defina `PTZ_FFMPEG_BUILD` antes de empacotar. Não adicione esse binário ao Git.
 
 `node --test tests/joystick.test.cjs tests/live.test.cjs` valida vetores, watchdog, URLs, DPAPI e streaming/encerramento com FFmpeg quando `PTZ_TEST_FFMPEG` está definido. `tests/test_joystick_ui.py` valida desktop e OBS. `tests/test_live_ui.py` usa Playwright e MediaMTX para simular RTSP H.264 e H.265, validar o vídeo no navegador e os controles em paisagem/retrato. Configure `PTZ_TEST_FFMPEG`, `PTZ_TEST_MEDIAMTX`, opcionalmente `PTZ_TEST_NODE`, `PTZ_CHROME` e `PTZ_SCREENSHOT_DIR`.
+
+
+## Layout dos controles — Windows 1.5 / Android 1.2
+
+O bloco OBS Web ocupa a largura disponível e ajusta os joysticks à largura e altura do dock. Em docks baixos e largos, tracking e parada passam para a lateral. O menu de conexão, foco e presets continua acessível. Docks muito pequenos podem precisar de rolagem para mensagens ou configurações.
+
+No **desktop → Live → Controles ⚙** e no **Android → botão ✥ (Ajustar joysticks)**, arraste pan/tilt e zoom para reposicionar ou selecione cada controle no editor e ajuste Tamanho, Horizontal e Vertical. Os tamanhos são independentes (70–150%) e limitados ao espaço disponível. **Salvar layout** mantém os ajustes neste dispositivo. Retrato e paisagem têm layouts separados, que se adaptam ao redimensionar a janela ou girar a tela.
+
+**Cancelar** descarta a edição; **Padrão** prepara os valores originais e exige Salvar para confirmar. Escape ou Voltar no Android cancela o editor. A edição interrompe movimentos e não envia comandos PTZ ao arrastar. O botão de tracking continua central e depende do suporte da câmera. O ajuste de posição no desktop é da aba Live; a aba Controles tradicional mantém sua organização. O tamanho do bloco OBS é automático.
+
+As preferências do desktop ficam no perfil local do WebView/navegador; no Android, nas preferências privadas do app. A atualização do APK mantém a mesma assinatura e identificador. Não é necessário ter uma câmera conectada para ajustar o layout.

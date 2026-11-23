@@ -52,6 +52,9 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 if(r.getUrl().toString().equals("https://ptzvision.local/"))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("painel.html"));}catch(Exception ignored){}
+                if(r.getUrl().toString().equals("https://ptzvision.local/layout-editor.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.css"))try{
+                    String name=r.getUrl().getLastPathSegment();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":"text/css","UTF-8",getAssets().open(name));
+                }catch(Exception ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
@@ -75,6 +78,12 @@ public final class MainActivity extends Activity {
                     reply(id,controller.handle(url,post),true);
                 }catch(Exception e){try{reply(id,new JSONObject().put("error",Controller.message(e)),false);}catch(Exception ignored){}}
             });
+        }
+        @JavascriptInterface public String controlLayoutRead(){return getSharedPreferences("control-layout",MODE_PRIVATE).getString("profiles","{}");}
+        @JavascriptInterface public boolean controlLayoutWrite(String value){
+            if(value==null||value.length()>8192)return false;
+            try{new JSONObject(value);return getSharedPreferences("control-layout",MODE_PRIVATE).edit().putString("profiles",value).commit();}
+            catch(Exception e){return false;}
         }
         @JavascriptInterface public void previewStart(){runOnUiThread(()->startPreview());}
         @JavascriptInterface public void previewStop(){runOnUiThread(()->{previewWanted=false;previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();videoEvent("idle","Preview parado.");});}

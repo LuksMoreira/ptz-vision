@@ -18,6 +18,9 @@ window.initLiveView = function(api) {
     button.setAttribute('aria-label',enabled?'Desativar tracking':'Ativar tracking');
     button.querySelector('span').textContent=!mode?'Tracking indisponível':enabled?'Tracking ativado':'Tracking desligado';
   }
+  const controlLayout=window.createControlLayout({stage:$('.live-stage'),targets:{pan:$('#livePanSlot'),zoom:$('#liveZoomSlot')},release:api.release,topReserve:w=>w<620?120:76});
+  window.ptzControlLayout=controlLayout;
+  $('#liveLayout').onclick=()=>controlLayout.open();
   window.ptzUpdateLive=renderTracking;
   $('#liveTracking').onclick=()=>{if(!$('#liveTracking').disabled)api.changeTracking();};
   $('#liveStop').onclick=()=>{api.release();api.stop();};
@@ -80,7 +83,7 @@ window.initLiveView = function(api) {
   window.addEventListener('ptz:view',async event=>{
     const enter=event.detail==='liveView';
     if(enter===visible)return;
-    api.release();visible=enter;document.body.classList.toggle('live-mode',enter);
+    controlLayout.cancel();api.release();visible=enter;document.body.classList.toggle('live-mode',enter);
     if(enter){
       $('#livePanSlot').prepend(pan);$('#liveZoomSlot').prepend(zoom);renderTracking();
       try{profile=await api.request('/live/settings');if(visible&&(profile.url||api.getConnection()?.mode==='onvif'))connect();else setState('idle');}

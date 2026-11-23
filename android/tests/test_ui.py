@@ -1,6 +1,7 @@
 import os,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from layout_editor_ui import exercise_layout
 root=Path(__file__).resolve().parents[1];(root/'build').mkdir(exist_ok=True);panel=(root/'assets/painel.html').read_text(encoding='utf-8')
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True,**({'executable_path':os.environ['PTZ_CHROME']} if os.environ.get('PTZ_CHROME') else {}))
@@ -19,9 +20,13 @@ with sync_playwright() as p:
  else if(u.pathname==='/tracking'){testTracking=u.searchParams.get('mode');data={tracking:testTracking};}
  else if(u.pathname==='/stream')data={uri:'rtsp://192.168.1.100:554/onvif'};
  setTimeout(()=>ptzReply(id,data,true),25);
- },previewStart(){setTimeout(()=>ptzVideo('live','Ao vivo'),30);},previewStop(){ptzVideo('idle','Preview parado.');},openCamera(){}};
+ },previewStart(){setTimeout(()=>ptzVideo('live','Ao vivo'),30);},previewStop(){ptzVideo('idle','Preview parado.');},openCamera(){},controlLayoutRead(){return localStorage.getItem('test-layout')||'{}';},controlLayoutWrite(value){localStorage.setItem('test-layout',value);}};
  ''')
- page.route('https://ptzvision.local/',lambda route:route.fulfill(status=200,content_type='text/html',body=panel))
+ def resource(route):
+  name=route.request.url.rsplit('/',1)[-1]
+  if name in ['layout-editor.js','layout-editor.css']:route.fulfill(status=200,content_type='text/javascript' if name.endswith('.js') else 'text/css',body=(root/'assets'/name).read_text('utf-8'))
+  else:route.fulfill(status=200,content_type='text/html',body=panel)
+ page.route('https://ptzvision.local/**',resource)
  page.goto('https://ptzvision.local/');page.wait_for_timeout(250)
  assert page.locator('#videoHint').is_hidden(),'Live video hides placeholder'
  assert page.locator('#panStick').get_attribute('aria-disabled')=='false'
@@ -73,6 +78,7 @@ with sync_playwright() as p:
  page.locator('#password').fill('test-password');page.locator('#settingsForm button[type=submit]').click();page.wait_for_timeout(300)
  assert page.locator('#settingsSheet').is_hidden();assert page.locator('#password').input_value()==''
  page.evaluate("ptzVideo('error','Sem vídeo de teste')");assert page.locator('#videoHint').is_visible();assert page.locator('#reconnect').inner_text()=='Reconectar preview'
+ exercise_layout(page,'#openLayout',commands=lambda:vectors(page.evaluate('testCalls')),screenshot=root/'build/layout-editor.png')
  assert not errors,errors
  browser.close()
  print('PASS UI: transparent preview layer, diagonal joystick, zoom in/out + spring return, real multitouch independent release, tracking toggle, responsive layouts, settings, playback error/reconnect, no JS errors')

@@ -3,6 +3,7 @@ import json, os
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
+from layout_editor_ui import exercise_layout
 
 root = Path(__file__).resolve().parents[1]
 panel = (root / 'src/painel.html').read_text(encoding='utf-8')
@@ -36,7 +37,7 @@ with sync_playwright() as p:
             u = urlparse(request.request.url)
             if request.request.method == 'POST': calls.append(u.path + ('?' + u.query if u.query else ''))
             if u.path in ['/', '/obs']: request.fulfill(content_type='text/html',body=panel); return
-            if u.path in ['/live.css','/live-ui.js']:
+            if u.path in ['/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js']:
                 request.fulfill(content_type='text/css' if u.path.endswith('.css') else 'text/javascript',body=(root / ('src'+u.path)).read_text('utf-8')); return
             data = {}
             if u.path == '/settings': data = {'camera':config['host'],'id':config['host'],'connection':config}
@@ -80,6 +81,9 @@ with sync_playwright() as p:
         page.keyboard.up('ArrowUp');page.keyboard.up('ArrowRight');page.wait_for_timeout(100)
         assert vectors(calls)[-1]=={'x':0,'y':0,'z':0}
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name+' overflow'
+        if route == '/':
+            exercise_layout(page,'#liveLayout',enter=lambda:page.locator('[aria-controls=liveView]').click(),commands=lambda:vectors(calls),screenshot=screenshots/'PTZ-Vision-Desktop-ajustar-controles.png')
+            page.locator('[aria-controls=controlsView]').click()
         if route == '/obs':
             assert page.locator('.tabs').is_hidden()
             assert page.locator('#compactTracking').is_visible()
@@ -95,7 +99,13 @@ with sync_playwright() as p:
                 page.set_viewport_size({'width':dock_width,'height':260})
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Compact dock {dock_width}px overflow'
                 assert page.locator('#compactTracking').bounding_box()['y']+page.locator('#compactTracking').bounding_box()['height']<=260
-            page.set_viewport_size({'width':280,'height':240})
+            for w,h in [(180,190),(200,260),(280,240),(420,350),(768,180),(1000,210),(1200,700)]:
+                page.set_viewport_size({'width':w,'height':h});page.wait_for_timeout(100)
+                for selector in ['#panStick','#zoomStick','#compactTracking','#stop']:
+                    b=page.locator(selector).bounding_box()
+                    assert b and b['x']>=0 and b['y']>=0 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(selector,b,w,h)
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'OBS overflow {w}x{h}'
+            page.set_viewport_size({'width':280,'height':240});page.wait_for_timeout(100)
             assert page.evaluate('document.documentElement.scrollHeight<=innerHeight'),'Compact controls should fit in 280x240'
         page.screenshot(path=str(screenshots/f'PTZ-Vision-{name}-joysticks.png'),full_page=True)
         show_view(page, route, 'settingsView');assert page.locator('#settingsView').is_visible()

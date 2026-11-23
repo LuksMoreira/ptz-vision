@@ -1,4 +1,4 @@
-PTZ VISION ANDROID 1.1.0 — LENOVO TAB P11
+PTZ VISION ANDROID 1.2.0 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.
@@ -12,7 +12,7 @@ Instalação
 9. Arraste o controle vertical direito para cima (aproximar) ou para baixo (afastar). Ele volta ao centro ao soltar e envia parada. É possível usar joystick e zoom simultaneamente com dois dedos.
 10. O botão central TRACKING alterna seguir pessoa (Single_Track) e desligado (Off), quando a câmera Runpu compatível está configurada e responde à consulta de tracking.
 11. O botão PARAR TUDO interrompe os eixos. Configurações, presets e foco ficam nos botões superiores.
-12. O APK 1.1.0 usa o mesmo identificador e a mesma assinatura da versão anterior; instale por cima para preservar as configurações.
+12. O APK 1.2.0 usa o mesmo identificador e a mesma assinatura da versão anterior; instale por cima para preservar as configurações.
 
 Protocolo e portas
 VISCA TCP: porta conforme o fabricante, frequentemente 5678.
@@ -70,3 +70,7 @@ Preview: https://developer.android.com/reference/android/media/MediaPlayer
 Formatos: https://developer.android.com/media/platform/supported-formats
 
 Teste da interface: instale playwright em Python, execute python -m playwright install chromium e depois python tests/test_ui.py. Opcional: PTZ_CHROME aponta para um Chrome/Chromium existente. O teste usa uma ponte Android simulada e um fundo de teste identificado, sem câmera real. A imagem de teste é gerada em build/preview.png.
+
+
+AJUSTAR JOYSTICKS (1.2.0)
+Toque no botão ✥ na barra superior. Arraste os controles, ou selecione Pan/tilt ou Zoom e ajuste Tamanho (70–150%), Horizontal e Vertical. Salvar layout mantém os ajustes no aparelho; Cancelar descarta e Padrão restaura na edição. Retrato e paisagem são salvos separadamente. O botão Voltar cancela o editor. Durante a edição, os gestos não movem a câmera. Os controles permanecem dentro da área disponível ao girar a tela.
