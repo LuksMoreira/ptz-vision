@@ -1,4 +1,4 @@
-PTZ VISION OBS WEB 1.0
+PTZ VISION OBS WEB 1.1
 
 Integração por Painel de Navegador Personalizado do próprio OBS. Nenhuma DLL do PTZ Vision é carregada dentro do OBS. O serviço de controle roda separadamente no Windows e o OBS exibe http://127.0.0.1:8758/obs.
 
@@ -36,3 +36,6 @@ https://github.com/obsproject/obs-studio/blob/32.1.2/frontend/widgets/OBSBasic_B
 https://github.com/obsproject/obs-studio/blob/master/frontend/widgets/OBSBasic_Browser.cpp
 
 Código sob a licença GPL v2 do projeto. Licenças do runtime e da ponte acompanham a pasta runtime.
+
+BLOCO COMPACTO
+No OBS, pan/tilt e zoom ficam lado a lado em um bloco de até 280 px de largura, com tracking liga/desliga e parada rápida logo abaixo. As opções de conexão, velocidades, foco e presets ficam no menu superior. Os joysticks continuam livres sem câmera; o indicador do cabeçalho sinaliza a desconexão e comandos não são enviados até confirmar a câmera. Tracking exige suporte da câmera e fica indisponível enquanto não houver confirmação.

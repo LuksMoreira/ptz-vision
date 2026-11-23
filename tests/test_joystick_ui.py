@@ -9,6 +9,15 @@ panel = (root / 'src/painel.html').read_text(encoding='utf-8')
 screenshots = Path(os.environ.get('PTZ_SCREENSHOT_DIR', root / 'build'))
 screenshots.mkdir(parents=True, exist_ok=True)
 
+def show_view(page, route, name):
+    if route != '/obs':
+        page.locator('[aria-controls='+name+']').click()
+    elif name == 'controlsView':
+        if page.locator('#controlsView').is_hidden(): page.locator('.compact-back:visible').click()
+    else:
+        page.locator('#compactSettings').click()
+        page.locator('[data-open-view='+name+']').click()
+
 def vectors(calls):
     return [{k: float(v[0]) for k, v in parse_qs(urlparse(c).query).items()}
             for c in calls if c.startswith('/joystick?')]
@@ -22,14 +31,17 @@ with sync_playwright() as p:
         errors, calls = [], []
         page.on('pageerror', lambda e: errors.append(str(e)))
         config = {'mode':'visca-tcp','host':'192.168.1.100','port':5678,'runpu':False}
-        camera_state = {'online': True}
+        camera_state = {'online': True, 'tracking': 'Off'}
         def respond(request):
             u = urlparse(request.request.url)
             if request.request.method == 'POST': calls.append(u.path + ('?' + u.query if u.query else ''))
             if u.path in ['/', '/obs']: request.fulfill(content_type='text/html',body=panel); return
             data = {}
             if u.path == '/settings': data = {'camera':config['host'],'id':config['host'],'connection':config}
-            elif u.path == '/status': data = {'camera':config['host'],'id':config['host'],'connection':config,'ptz':camera_state['online'],'axes':[camera_state['online']]*4,'focus':'manual' if camera_state['online'] else None,'tracking':None,'presetSupport':camera_state['online']}
+            elif u.path == '/status': data = {'camera':config['host'],'id':config['host'],'connection':config,'ptz':camera_state['online'],'axes':[camera_state['online']]*4,'focus':'manual' if camera_state['online'] else None,'tracking':camera_state['tracking'] if camera_state['online'] else None,'presetSupport':camera_state['online']}
+            elif u.path == '/tracking':
+                camera_state['tracking']=parse_qs(u.query)['mode'][0]
+                data={'tracking':camera_state['tracking']}
             elif u.path == '/presets': data = {'camera':config['host'],'presets':[]}
             request.fulfill(content_type='application/json',body=json.dumps(data))
         page.route('http://127.0.0.1:8758/**', respond)
@@ -66,18 +78,35 @@ with sync_playwright() as p:
         page.keyboard.up('ArrowUp');page.keyboard.up('ArrowRight');page.wait_for_timeout(100)
         assert vectors(calls)[-1]=={'x':0,'y':0,'z':0}
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name+' overflow'
+        if route == '/obs':
+            assert page.locator('.tabs').is_hidden()
+            assert page.locator('#compactTracking').is_visible()
+            page.locator('#compactTracking').click();page.wait_for_timeout(120)
+            assert page.locator('#compactTracking').get_attribute('aria-pressed')=='true'
+            page.locator('#compactTracking').click();page.wait_for_timeout(120)
+            assert page.locator('#compactTracking').get_attribute('aria-pressed')=='false'
+            show_view(page, route, 'advancedView')
+            assert page.locator('#pan').is_visible() and page.locator('#zoom').is_visible()
+            assert page.locator('.focus-section').is_visible()
+            show_view(page, route, 'controlsView')
+            for dock_width in [200,234,280,420]:
+                page.set_viewport_size({'width':dock_width,'height':260})
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Compact dock {dock_width}px overflow'
+                assert page.locator('#compactTracking').bounding_box()['y']+page.locator('#compactTracking').bounding_box()['height']<=260
+            page.set_viewport_size({'width':280,'height':240})
+            assert page.evaluate('document.documentElement.scrollHeight<=innerHeight'),'Compact controls should fit in 280x240'
         page.screenshot(path=str(screenshots/f'PTZ-Vision-{name}-joysticks.png'),full_page=True)
-        page.locator('[aria-controls=settingsView]').click();assert page.locator('#settingsView').is_visible()
+        show_view(page, route, 'settingsView');assert page.locator('#settingsView').is_visible()
         page.locator('#mode').select_option('uvc');assert page.locator('[data-connection=uvc]').is_visible()
         page.locator('#mode').select_option('onvif');assert page.locator('#endpoint').is_visible()
-        page.locator('[aria-controls=presetsView]').click();assert page.locator('#presetForm').is_visible()
+        show_view(page, route, 'presetsView');assert page.locator('#presetForm').is_visible()
         assert not errors,errors
         if route=='/obs':
-            page.locator('[aria-controls=controlsView]').click()
+            show_view(page, route, 'controlsView')
             for w in [340,550]:
                 page.set_viewport_size({'width':w,'height':900})
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'OBS {w}px overflow'
-        page.locator('[aria-controls=controlsView]').click()
+        show_view(page, route, 'controlsView')
         camera_state['online'] = False
         page.evaluate('refresh()')
         page.wait_for_function("document.querySelector('#status').dataset.online==='false'")

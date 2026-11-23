@@ -35,6 +35,8 @@ Extraia o pacote `PTZ-Vision-OBS-Web-Windows-x64.zip`, feche o OBS e execute `In
 
 A URL do painel é `http://127.0.0.1:8758/obs`. Se uma versão futura mudar o formato do arquivo de configuração, o painel também pode ser adicionado manualmente em **Painéis de navegador personalizados**. O serviço e a interface web continuam sendo os mesmos.
 
+No OBS, a interface usa um **bloco compacto de até 280 px de largura**, com joystick pan/tilt e zoom vertical lado a lado, um único botão de tracking liga/desliga e parada rápida. Conexão, velocidades, foco e presets ficam no menu superior. Os controles principais cabem em aproximadamente 280 × 240 px e continuam livres visualmente sem câmera; comandos só são enviados após confirmar a conexão. O indicador do cabeçalho mostra o estado da câmera. O botão de tracking depende do rastreamento nativo compatível e da confirmação da câmera.
+
 Foram verificados instalação/remoção com configurações fictícias, preservação de painéis e backups, reinstalação sem duplicatas, rejeição de configurações inválidas, inicialização do serviço e reutilização de uma única instância. Esses testes não alteraram a instalação real do OBS do usuário.
 
 A integração também foi instalada e verificada em **OBS Studio 32.1.2 no Windows x64**, sem atualização do OBS. Foram confirmados o serviço local respondendo, o cadastro e carregamento do painel **PTZ Vision Web** e a presença dos joysticks pan/tilt e zoom no navegador integrado. A DLL nativa legada foi desativada de forma reversível. A validação de movimento com uma câmera real continua dependente da configuração do dispositivo.

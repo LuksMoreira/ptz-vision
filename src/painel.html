@@ -120,6 +120,52 @@
   .obs-dock .joystick-stop span { display:none; }
   .obs-dock .tracking,.obs-dock .focus-section { grid-column:1/-1; }
   @media(max-width:360px) { .obs-dock .layout { grid-template-columns:1fr; } }
+  /* OBS compact dock: one control block; desktop keeps its existing layout. */
+  .compact-head,.compact-footer,.compact-back,#advancedView { display:none; }
+  .obs-dock { background:#111c22; font-size:12px; }
+  .obs-dock main { max-width:280px; padding:0; }
+  .obs-dock.compact-details main { max-width:520px; }
+  .obs-dock .tabs,.obs-dock .camera-details,.obs-dock .joystick-stop,
+  .obs-dock #controlsView .tracking,.obs-dock #controlsView>footer { display:none; }
+  .obs-dock .compact-head { position:relative;display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-bottom:1px solid #54726855; }
+  .obs-dock .compact-brand { font-size:12px;font-weight:600;letter-spacing:.045em; }
+  .obs-dock .compact-head .status { width:7px;height:7px;min-width:7px;gap:0;padding:0;border:0;border-radius:0;font-size:0;background:transparent; }
+  .obs-dock .compact-head .status::before { width:6px;height:6px;flex-shrink:0;background:#d2b78b; }
+  .obs-dock .compact-head .status[data-online=true]::before { background:var(--accent); }
+  .obs-dock #compactSettings { margin-left:auto;width:28px;height:28px;min-height:28px;padding:4px;border:0;background:transparent;color:#a5bbb3; }
+  .obs-dock #compactSettings[aria-expanded=true] { color:var(--accent);background:#a5e7ce14; }
+  .obs-dock .compact-head svg { width:16px;height:16px;display:block; }
+  .obs-dock #compactMenu { position:absolute;right:7px;top:33px;z-index:10;min-width:185px;padding:5px;background:#1a2a31;border:1px solid #547268;border-radius:10px;box-shadow:0 8px 24px #0005; }
+  .obs-dock #compactMenu button { display:block;width:100%;text-align:left;padding:9px 11px;font-size:12px;font-weight:400;border:0;border-radius:6px;background:transparent; }
+  .obs-dock #compactMenu button:hover { background:#a5e7ce15; }
+  .obs-dock #controlsView .layout { display:grid;grid-template-columns:minmax(0,1fr)48px;gap:18px;padding:8px 18px; }
+  .obs-dock #controlsView .layout>section { min-width:0;align-items:center;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent; }
+  .obs-dock #controlsView h2 { margin:0 0 6px;font-size:11px;font-weight:400;letter-spacing:0;color:#a5bbb3; }
+  .obs-dock .joystick { width:min(114px,100%);height:auto;aspect-ratio:1;border-color:#547268;box-shadow:none; }
+  .obs-dock .joystick .thumb { width:44px;height:44px;left:calc(50% - 22px);top:calc(50% - 22px); }
+  .obs-dock .zoom-joystick { width:48px;height:114px;border-color:#547268;box-shadow:none; }
+  .obs-dock .zoom-joystick .thumb { width:36px;height:36px;left:5px;top:calc(50% - 18px); }
+  .obs-dock .thumb { border-color:#a0e7ce99;background:linear-gradient(145deg,#bdece535,#7fafa329); }
+  .obs-dock .thumb::after { width:4px;height:4px;left:calc(50% - 3px);top:calc(50% - 3px); }
+  .obs-dock .zoom-mark { font-size:13px; }.obs-dock .zoom-mark.plus { top:3px; }.obs-dock .zoom-mark.minus { bottom:3px; }
+  .obs-dock .joystick-hint { display:none; }
+  .obs-dock .compact-footer { display:flex;gap:8px;padding:0 12px 10px; }
+  .obs-dock #compactTracking { display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;height:35px;min-height:35px;padding:0 8px;border:1px solid #547268;border-radius:8px;font-size:11px;font-weight:400;background:#17262d;color:#a5bbb3;white-space:nowrap; }
+  .obs-dock #compactTracking svg { width:17px;height:17px;flex-shrink:0; }
+  .obs-dock #compactTracking[aria-pressed=true] { background:#274c3e;color:var(--accent);border-color:#8debd4aa; }
+  .obs-dock .compact-footer #stop { width:35px;height:35px;min-height:35px;padding:0;display:grid;place-items:center;border-radius:8px;background:transparent;border-color:#edb3a25c; }
+  .obs-dock .compact-footer #stop svg { width:14px;height:14px; }
+  .obs-dock #message { margin:0;padding:0 12px;font-size:11px;min-height:0;line-height:1.45; }
+  .obs-dock #message:empty { display:none; }
+  .obs-dock #message[data-offline=true] { display:none; }
+  .obs-dock #advancedView:not([hidden]) { display:flex; }
+  .obs-dock .settings { margin:10px;border-radius:10px;padding:12px; }
+  .obs-dock .settings h2 { font-size:14px; }
+  .obs-dock .compact-back { display:block;align-self:flex-start;margin:0 0 12px;padding:6px 9px;font-size:11px;font-weight:400; }
+  .obs-dock .advanced-speed { display:grid;gap:14px;margin-bottom:12px; }
+  .obs-dock #advancedView .focus-section { padding:14px 0 0;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;box-shadow:none; }
+  .obs-dock #advancedView .focus-section h2 { margin-bottom:12px;font-size:13px; }
+  @media(max-width:230px){.obs-dock #controlsView .layout{gap:12px;padding-inline:12px}.obs-dock #compactTracking{font-size:10px;gap:4px}.obs-dock .compact-footer{padding-inline:8px;gap:6px}}
 </style>
 <main>
   <header>
@@ -260,6 +306,40 @@
 <script>
   if (location.pathname === '/obs') document.body.classList.add('obs-dock');
   if (window.ptzVisionDesktop) document.body.classList.add('desktop-app');
+  const obsCompact = document.body.classList.contains('obs-dock');
+  if (obsCompact) {
+    const main = document.querySelector('main');
+    document.querySelector('#panStick').closest('section').querySelector('h2').textContent='Pan / Tilt';
+    document.querySelector('#zoomStick').closest('section').querySelector('h2').textContent='Zoom';
+    const head = document.createElement('div'); head.className = 'compact-head';
+    head.innerHTML = `<span class="compact-brand">PTZ VISION</span>
+      <button id="compactSettings" type="button" aria-label="Opções do painel" aria-expanded="false" aria-controls="compactMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+      <div id="compactMenu" hidden><button type="button" data-open-view="settingsView">Conexão da câmera</button><button type="button" data-open-view="advancedView">Velocidades e foco</button><button type="button" data-open-view="presetsView">Presets de posição</button></div>`;
+    head.prepend(document.querySelector('#status'));
+    main.prepend(head);
+    const footer = document.createElement('div'); footer.className = 'compact-footer';
+    footer.innerHTML = `<button id="compactTracking" type="button" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>Tracking indisponível</span></button>`;
+    const stop = document.querySelector('#stop');
+    stop.setAttribute('aria-label','Parar todos os movimentos');stop.title = 'Parar todos os movimentos';
+    stop.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="12" height="12" rx="1"/></svg>';
+    footer.append(stop);
+    document.querySelector('#controlsView .layout').after(footer);
+    const advanced = document.createElement('section'); advanced.id = 'advancedView';advanced.className = 'settings';advanced.hidden = true;
+    advanced.innerHTML = '<h2>Velocidades e foco</h2><div class="advanced-speed"></div>';
+    for (const id of ['pan','zoom']) advanced.querySelector('.advanced-speed').append(document.querySelector('#'+id).closest('label'));
+    advanced.append(document.querySelector('.focus-section')); main.append(advanced);
+    const tab = document.createElement('button');tab.type='button';tab.setAttribute('aria-controls','advancedView');tab.setAttribute('aria-pressed','false');tab.textContent='Velocidades e foco';document.querySelector('.tabs').append(tab);
+    for (const view of [document.querySelector('#settingsView'),document.querySelector('#presetsView'),advanced]) {
+      const back = document.createElement('button');back.type='button';back.className='compact-back';back.textContent='‹ Voltar aos controles';back.onclick=()=>document.querySelector('[aria-controls="controlsView"]').click();view.prepend(back);
+    }
+    const menu = document.querySelector('#compactMenu'), menuButton=document.querySelector('#compactSettings');
+    function closeMenu(){menu.hidden=true;menuButton.setAttribute('aria-expanded','false');}
+    menuButton.onclick=()=>{menu.hidden=!menu.hidden;menuButton.setAttribute('aria-expanded',String(!menu.hidden));};
+    menu.querySelectorAll('[data-open-view]').forEach(button=>button.onclick=()=>{closeMenu();document.querySelector('[aria-controls="'+button.dataset.openView+'"]').click();});
+    document.addEventListener('click',event=>{if(!head.contains(event.target))closeMenu();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){closeMenu();menuButton.focus();}});
+  }
+
   const statusLabel = document.querySelector('#status');
   const message = document.querySelector('#message');
   const trackLabel = document.querySelector('#trackingStatus');
@@ -291,6 +371,7 @@
   let activeConnection, cameraKey, statusRevision = 0, saving = false;
   let axes = [false,false,false,false], presetSupport = false, cameraOnline = false;
   let held, heartbeat, pendingMove, pendingStop, changingMode = false;
+  let currentTracking = null;
 
   async function request(url, post = false) {
     const response = await fetch(url, { method:post ? 'POST' : 'GET', keepalive:post });
@@ -380,7 +461,17 @@
   }
   attachJoystick('#panStick','pan'); attachJoystick('#zoomStick','zoom');
   setInterval(() => { if (joystickActive()) { joystickDirty = true; sendJoystick(); } },400);
+  function renderCompactTracking() {
+    const button = document.querySelector('#compactTracking');
+    if (!button) return;
+    const enabled = !!currentTracking && currentTracking !== 'Off';
+    button.setAttribute('aria-pressed',String(enabled));
+    button.setAttribute('aria-label',enabled ? 'Desativar tracking' : 'Ativar tracking');
+    button.disabled = !currentTracking || changingMode || saving || presetBusy;
+    button.querySelector('span').textContent = changingMode ? 'Aguarde…' : !currentTracking ? 'Tracking indisponível' : enabled ? 'Tracking ativado' : 'Tracking desligado';
+  }
   function updateMode(mode) {
+    currentTracking = mode;renderCompactTracking();
     const current = modeButtons.find(button => button.dataset.mode === mode);
     modeButtons.forEach(button => button.setAttribute('aria-pressed', button === current));
     modeButtons.forEach(button => { button.disabled = !mode; });
@@ -524,6 +615,7 @@
   async function changeMode(endpoint, mode, update) {
     if (changingMode || saving || presetBusy) return;
     changingMode = true;
+    renderCompactTracking();
     release();
     message.textContent = '';
     try {
@@ -534,10 +626,15 @@
       message.textContent = error.message;
     } finally {
       changingMode = false;
+      renderCompactTracking();
       refresh();
     }
   }
   modeButtons.forEach(button => button.onclick = () => changeMode('tracking', button.dataset.mode, updateMode));
+  const compactTracking = document.querySelector('#compactTracking');
+  if (compactTracking) compactTracking.onclick = () => {
+    if (!compactTracking.disabled) changeMode('tracking', currentTracking === 'Off' ? 'Single_Track' : 'Off', updateMode);
+  };
   focusButtons.forEach(button => button.onclick = () => changeMode('focus', button.dataset.focus, updateFocus));
   document.querySelectorAll('input[type="range"]').forEach(input => {
     input.oninput = () => { input.nextElementSibling.value = input.value; };
@@ -602,10 +699,11 @@
   };
   tabs.forEach(tab => tab.onclick = () => {
     const view = tab.getAttribute('aria-controls');
+    if (obsCompact) document.body.classList.toggle('compact-details', view !== controls.id);
     if (view !== controls.id) release();
     if (view === settingsView.id && settingsView.hidden) fillSettings();
     tabs.forEach(button => button.setAttribute('aria-pressed', button === tab));
-    [controls, settingsView, presetsView].forEach(panel => { panel.hidden = panel.id !== view; });
+    [controls, settingsView, presetsView, document.querySelector('#advancedView')].filter(Boolean).forEach(panel => { panel.hidden = panel.id !== view; });
     if (view === presetsView.id && !presetBusy) loadPresets();
   });
   function showPresetMessage(text, error = false) {
@@ -711,6 +809,13 @@
     updateAddress(data);
     if (!settingsView.hidden) fillSettings();
   }).catch(() => {});
+  if (obsCompact) {
+    const observer = new MutationObserver(() => {
+      message.dataset.offline = String(message.textContent === 'Câmera desconectada. Os joysticks continuam livres para testar.');
+      statusLabel.setAttribute('aria-label', statusLabel.textContent || 'Estado da câmera');
+    });
+    observer.observe(message,{childList:true,characterData:true,subtree:true});
+  }
   refresh();
   setInterval(refresh, 4000);
 </script>
