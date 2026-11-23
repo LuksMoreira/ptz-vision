@@ -14,6 +14,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Instalar dependências de produção
         run: npm ci --omit=dev --ignore-scripts
+      - name: Validar controles e preview
+        run: node --test tests/joystick.test.cjs tests/live.test.cjs
       - name: Compilar ponte USB e serial
         run: ./scripts/compilar-usb.cmd
       - name: Preparar Inno Setup
@@ -22,12 +24,25 @@ jobs:
       - name: Empacotar
         shell: pwsh
         run: ./scripts/empacotar.ps1 -InnoCompiler "$env:RUNNER_TEMP/ptz-inno/ISCC.exe" -SetupVersion ($env:GITHUB_REF_NAME.TrimStart('v'))
+      - name: Preparar Android, fontes e hashes
+        shell: pwsh
+        run: |
+          Copy-Item android/apk/PTZ-Vision-Android.apk dist/PTZ-Vision-Android.apk
+          git archive --format=zip -o dist/PTZ-Vision-Windows-codigo-fonte.zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao arquivar os fontes.' }
+          Copy-Item dist/PTZ-Vision-Windows-codigo-fonte.zip dist/PTZ-Vision-OBS-Web-codigo-fonte.zip
+          git archive --format=zip -o dist/PTZ-Vision-Android-codigo-fonte.zip HEAD:android
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao arquivar Android.' }
+          $hashes = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
+            (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $_.Name
+          }
+          [IO.File]::WriteAllLines((Join-Path $PWD 'dist/SHA256SUMS'), $hashes, [Text.UTF8Encoding]::new($false))
       - name: Publicar no GitHub Releases
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $assets = (Get-ChildItem -Path dist -File | Where-Object { $_.Extension -in '.exe','.zip' }).FullName
+          $assets = (Get-ChildItem -Path dist -File | Where-Object { $_.Extension -in '.exe','.zip','.apk' -or $_.Name -eq 'SHA256SUMS' }).FullName
           $notes = "Desktop com aba Live e controles touchscreen; dock OBS Web sem vínculo binário com OBS/Qt. O pacote OBS nativo é legado e exige a versão de OBS indicada no README."
           $existing = @(gh release view $env:GITHUB_REF_NAME --json assets --jq '.assets[].name' 2>$null)
           if ($LASTEXITCODE -ne 0) {
