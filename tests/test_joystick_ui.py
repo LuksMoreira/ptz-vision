@@ -1,0 +1,81 @@
+"""pip install playwright; python -m playwright install chromium; python tests/test_joystick_ui.py"""
+import json, os
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+panel = (root / 'src/painel.html').read_text(encoding='utf-8')
+screenshots = Path(os.environ.get('PTZ_SCREENSHOT_DIR', root / 'build'))
+screenshots.mkdir(parents=True, exist_ok=True)
+
+def vectors(calls):
+    return [{k: float(v[0]) for k, v in parse_qs(urlparse(c).query).items()}
+            for c in calls if c.startswith('/joystick?')]
+
+with sync_playwright() as p:
+    options = {'executable_path': os.environ['PTZ_CHROME']} if os.environ.get('PTZ_CHROME') else {}
+    browser = p.chromium.launch(headless=True, **options)
+    for route, width, height, name in [('/',1010,800,'Desktop'),('/obs',420,950,'OBS')]:
+        page = browser.new_page(viewport={'width':width,'height':height},has_touch=True,device_scale_factor=1.25)
+        if route == '/': page.add_init_script('window.ptzVisionDesktop=true;')
+        errors, calls = [], []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        config = {'mode':'visca-tcp','host':'192.168.1.100','port':5678,'runpu':False}
+        def respond(request):
+            u = urlparse(request.request.url)
+            if request.request.method == 'POST': calls.append(u.path + ('?' + u.query if u.query else ''))
+            if u.path in ['/', '/obs']: request.fulfill(content_type='text/html',body=panel); return
+            data = {}
+            if u.path == '/settings': data = {'camera':config['host'],'id':config['host'],'connection':config}
+            elif u.path == '/status': data = {'camera':config['host'],'id':config['host'],'connection':config,'ptz':True,'axes':[True]*4,'focus':'manual','tracking':None,'presetSupport':True}
+            elif u.path == '/presets': data = {'camera':config['host'],'presets':[]}
+            request.fulfill(content_type='application/json',body=json.dumps(data))
+        page.route('http://127.0.0.1:8758/**', respond)
+        page.goto('http://127.0.0.1:8758'+route)
+        page.wait_for_function("document.querySelector('#panStick').getAttribute('aria-disabled')==='false'")
+        assert page.locator('[data-axis=pan]').count() == 0
+        assert page.locator('[data-axis=zoom]').count() == 0
+        box = page.locator('#panStick').bounding_box()
+        x,y = box['x']+box['width']/2, box['y']+box['height']/2
+        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+25,y-20);page.wait_for_timeout(100)
+        assert any(v['x']>0 and v['y']>0 for v in vectors(calls)),name+' diagonal'
+        page.mouse.up();page.wait_for_timeout(100)
+        assert vectors(calls)[-1] == {'x':0,'y':0,'z':0},name+' pan return'
+        assert page.locator('#panStick .thumb').evaluate('(e)=>e.style.transform')=='translate(0px, 0px)'
+        zbox=page.locator('#zoomStick').bounding_box();zx=zbox['x']+zbox['width']/2;zy=zbox['y']+zbox['height']/2
+        page.mouse.move(zx,zy);page.mouse.down();page.mouse.move(zx,zy-20);page.wait_for_timeout(100)
+        assert any(v['z']>0 for v in vectors(calls)),name+' zoom in'
+        page.mouse.move(zx,zy+20);page.wait_for_timeout(100)
+        assert any(v['z']<0 for v in vectors(calls)),name+' zoom out'
+        page.mouse.up();page.wait_for_timeout(100)
+        assert vectors(calls)[-1]['z']==0
+        client=page.context.new_cdp_session(page)
+        pan={'x':x,'y':y,'id':1};zoom={'x':zx,'y':zy,'id':2}
+        client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[pan,zoom]})
+        pan['x']+=25;pan['y']-=20;zoom['y']-=20
+        client.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[pan,zoom]});page.wait_for_timeout(120)
+        assert any(v['x']>0 and v['y']>0 and v['z']>0 for v in vectors(calls)),name+' multitouch'
+        client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[pan]});page.wait_for_timeout(100)
+        assert vectors(calls)[-1]['x']==0 and vectors(calls)[-1]['z']>0,name+' independent release'
+        client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});page.wait_for_timeout(100)
+        assert vectors(calls)[-1]=={'x':0,'y':0,'z':0}
+        page.keyboard.down('ArrowUp');page.keyboard.down('ArrowRight');page.wait_for_timeout(100)
+        assert vectors(calls)[-1]['x']>0 and vectors(calls)[-1]['y']>0
+        page.keyboard.up('ArrowUp');page.keyboard.up('ArrowRight');page.wait_for_timeout(100)
+        assert vectors(calls)[-1]=={'x':0,'y':0,'z':0}
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name+' overflow'
+        page.screenshot(path=str(screenshots/f'PTZ-Vision-{name}-joysticks.png'),full_page=True)
+        page.locator('[aria-controls=settingsView]').click();assert page.locator('#settingsView').is_visible()
+        page.locator('#mode').select_option('uvc');assert page.locator('[data-connection=uvc]').is_visible()
+        page.locator('#mode').select_option('onvif');assert page.locator('#endpoint').is_visible()
+        page.locator('[aria-controls=presetsView]').click();assert page.locator('#presetForm').is_visible()
+        assert not errors,errors
+        if route=='/obs':
+            page.locator('[aria-controls=controlsView]').click()
+            for w in [340,550]:
+                page.set_viewport_size({'width':w,'height':900})
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'OBS {w}px overflow'
+        page.close()
+        print('PASS',name,': diagonal, spring return, bidirectional zoom, multitouch release, keyboard, settings and responsive layout')
+    browser.close()

@@ -88,6 +88,38 @@
   .obs-dock h2 { margin-bottom:12px; }
   .obs-dock footer { margin-top:12px; }
   @media(max-width:620px) { .layout,.presets form { grid-template-columns:1fr; } main { padding-inline:16px; } }
+
+  .joystick,.zoom-joystick { position:relative; border:1px solid #bde4dc60; background:radial-gradient(circle,#b1e4d80e,#b1e4d805); touch-action:none; user-select:none; -webkit-user-select:none; flex-shrink:0; box-shadow:inset 0 0 28px #0002; }
+  .joystick { width:190px; height:190px; border-radius:50%; margin:0 auto; }
+  .joystick::before { content:""; position:absolute; inset:16%; border:1px dashed #c4f8e628; border-radius:50%; }
+  .axis-line { position:absolute; background:#bde4dc20; pointer-events:none; }
+  .axis-line.horizontal { left:8%; right:8%; top:50%; height:1px; }
+  .axis-line.vertical { top:8%; bottom:8%; left:50%; width:1px; }
+  .thumb { position:absolute; width:72px; height:72px; left:calc(50% - 36px); top:calc(50% - 36px); border:1px solid #d3f7eaaa; background:linear-gradient(145deg,#bdece550,#7fafa32b); border-radius:50%; box-shadow:inset 0 1px 12px #ffffff12,0 5px 18px #0003; pointer-events:none; transition:transform .16s ease-out; }
+  .thumb::after { content:""; position:absolute; width:6px; height:6px; border:1px solid #d5f7eb; border-radius:50%; left:calc(50% - 4px); top:calc(50% - 4px); }
+  [data-joystick-held] .thumb { transition:none; background:#8debd449; border-color:#b2ffe9; }
+  [aria-disabled=true].joystick,[aria-disabled=true].zoom-joystick { opacity:.4; }
+  .joystick:focus-visible,.zoom-joystick:focus-visible { outline:2px solid var(--accent); outline-offset:5px; }
+  .zoom-joystick { width:78px; height:190px; border-radius:45px; margin:0 auto; }
+  .zoom-joystick::before { content:""; position:absolute; left:50%; width:1px; top:18px; bottom:18px; background:#bde4dc25; }
+  .zoom-joystick .thumb { width:58px; height:58px; left:9px; top:calc(50% - 29px); }
+  .zoom-mark { position:absolute; left:0; right:0; text-align:center; color:#d0e7df99; font-size:20px; pointer-events:none; }
+  .zoom-mark.plus { top:6px; }.zoom-mark.minus { bottom:7px; }
+  .joystick-hint { font-size:.75rem; text-align:center; margin:14px 0 16px; }
+  .joystick-stop { grid-column:1/-1; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; padding:0 4px; }
+  .joystick-stop span { color:var(--muted); font-size:.75rem; }
+  .obs-dock .layout { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .obs-dock section { padding:12px; }
+  .obs-dock .joystick { width:132px; height:132px; }
+  .obs-dock .joystick .thumb { width:52px; height:52px; left:calc(50% - 26px); top:calc(50% - 26px); }
+  .obs-dock .zoom-joystick { height:132px; width:62px; }
+  .obs-dock .zoom-joystick .thumb { width:44px; height:44px; left:8px; top:calc(50% - 22px); }
+  .obs-dock .joystick-hint { font-size:.67rem; margin:10px 0; }
+  .obs-dock label { display:flex; flex-wrap:wrap; gap:6px; font-size:.72rem; }
+  .obs-dock label input { width:calc(100% - 25px); order:1; }.obs-dock label output { order:2; }
+  .obs-dock .joystick-stop span { display:none; }
+  .obs-dock .tracking,.obs-dock .focus-section { grid-column:1/-1; }
+  @media(max-width:360px) { .obs-dock .layout { grid-template-columns:1fr; } }
 </style>
 <main>
   <header>
@@ -102,23 +134,21 @@
   <div class="layout">
     <section>
       <h2>Pan e tilt</h2>
-      <div class="pad">
-        <button class="up" data-axis="pan" data-direction="up" aria-label="Subir">↑</button>
-        <button data-axis="pan" data-direction="left" aria-label="Esquerda">←</button>
-        <button class="stop" id="stop">Parar</button>
-        <button data-axis="pan" data-direction="right" aria-label="Direita">→</button>
-        <button class="down" data-axis="pan" data-direction="down" aria-label="Descer">↓</button>
+      <div class="joystick" id="panStick" role="group" tabindex="0" aria-disabled="true" aria-label="Joystick pan e tilt. Arraste para mover; solte para parar. Setas do teclado também controlam.">
+        <i class="axis-line horizontal"></i><i class="axis-line vertical"></i><span class="thumb"></span>
       </div>
-      <label for="pan">Velocidade <input id="pan" type="range" min="1" max="18" value="5"><output for="pan">5</output></label>
+      <p class="joystick-hint">Arraste para mover · solte para parar</p>
+      <label for="pan">Velocidade máxima <input id="pan" type="range" min="1" max="18" value="5"><output for="pan">5</output></label>
     </section>
     <section>
       <h2>Zoom óptico</h2>
-      <div class="zoom">
-        <button data-axis="zoom" data-direction="out">− Afastar</button>
-        <button data-axis="zoom" data-direction="in">+ Aproximar</button>
+      <div class="zoom-joystick" id="zoomStick" role="slider" tabindex="0" aria-valuemin="-7" aria-valuemax="7" aria-valuenow="0" aria-disabled="true" aria-label="Zoom. Arraste para cima para aproximar e para baixo para afastar. Solte para parar.">
+        <span class="zoom-mark plus">+</span><span class="zoom-mark minus">−</span><span class="thumb"></span>
       </div>
-      <label for="zoom">Velocidade <input id="zoom" type="range" min="1" max="7" value="3"><output for="zoom">3</output></label>
+      <p class="joystick-hint">Cima aproxima · baixo afasta</p>
+      <label for="zoom">Velocidade máxima <input id="zoom" type="range" min="1" max="7" value="3"><output for="zoom">3</output></label>
     </section>
+    <div class="joystick-stop"><button class="stop" id="stop">Parar tudo</button><span>Pan/tilt e zoom independentes · use dois dedos ou o mouse</span></div>
     <section class="tracking">
       <h2>Rastreamento da câmera</h2>
       <div class="modes">
@@ -128,7 +158,7 @@
       </div>
       <p id="trackingStatus"></p>
     </section>
-    <section>
+    <section class="focus-section">
       <h2>Foco</h2>
       <div class="modes focus-modes" role="group" aria-label="Modo de foco">
         <button data-focus="auto" aria-pressed="false">Automático</button>
@@ -268,6 +298,84 @@
     if (!response.ok) throw new Error(data.error || 'Falha de comunicação');
     return data;
   }
+  const joystickVector = {x:0,y:0,z:0};
+  const joystickKeys = new Set(), joystickSticks = [];
+  let joystickPending = null, joystickDirty = false;
+  function joystickActive() { return Object.values(joystickVector).some(value => value !== 0); }
+  function updateJoystickAvailability() {
+    document.querySelector('#panStick').setAttribute('aria-disabled', !(axes[0] || axes[1]));
+    document.querySelector('#zoomStick').setAttribute('aria-disabled', !axes[2]);
+  }
+  async function sendJoystick() {
+    if (joystickPending || pendingStop || !joystickDirty) return;
+    joystickDirty = false;
+    const query = new URLSearchParams(Object.fromEntries(Object.entries(joystickVector).map(([key,value]) => [key,value.toFixed(3)])));
+    try {
+      joystickPending = request(`/joystick?${query}`, true);
+      await joystickPending;
+    } catch (error) {
+      message.textContent = error.message;
+      releaseJoysticks(false);
+      joystickDirty = false;
+      request('/stop', true).catch(() => {});
+    } finally {
+      joystickPending = null;
+      if (joystickDirty) sendJoystick();
+    }
+  }
+  function releaseJoysticks(send = true) {
+    const active = joystickActive() || joystickPending;
+    joystickKeys.clear();
+    joystickVector.x = joystickVector.y = joystickVector.z = 0;
+    for (const stick of joystickSticks) {
+      stick.pointer = null;
+      stick.element.removeAttribute('data-joystick-held');
+      stick.thumb.style.transform = 'translate(0px,0px)';
+    }
+    document.querySelector('#zoomStick').setAttribute('aria-valuenow','0');
+    if (active && send) { joystickDirty = true; sendJoystick(); }
+  }
+  function attachJoystick(selector, kind) {
+    const element = document.querySelector(selector), thumb = element.querySelector('.thumb');
+    const stick = {element,thumb,pointer:null}; joystickSticks.push(stick);
+    function update(event) {
+      if (event.pointerId !== stick.pointer) return;
+      const rect = element.getBoundingClientRect();
+      const radius = (kind === 'pan' ? rect.width - thumb.offsetWidth : rect.height - thumb.offsetHeight) / 2 - 10;
+      let dx = kind === 'pan' ? event.clientX - rect.left - rect.width/2 : 0;
+      let dy = event.clientY - rect.top - rect.height/2;
+      if (kind === 'pan') { const length = Math.hypot(dx,dy); if (length > radius) { dx *= radius/length; dy *= radius/length; } }
+      else dy = Math.max(-radius,Math.min(radius,dy));
+      thumb.style.transform = `translate(${dx}px,${dy}px)`;
+      const value = n => Math.abs(n) < .12 ? 0 : Math.sign(n) * (Math.abs(n) - .12) / .88;
+      if (kind === 'pan') {
+        const limit = document.querySelector('#pan').value / 18;
+        joystickVector.x = axes[0] ? value(dx/radius)*limit : 0;
+        joystickVector.y = axes[1] ? value(-dy/radius)*limit : 0;
+      } else {
+        joystickVector.z = value(-dy/radius)*document.querySelector('#zoom').value/7;
+        element.setAttribute('aria-valuenow',Math.round(joystickVector.z*7));
+      }
+      joystickDirty = true; sendJoystick();
+    }
+    element.onpointerdown = event => {
+      if (event.button !== 0 || stick.pointer !== null || element.getAttribute('aria-disabled') === 'true' || held || pendingStop || changingMode || saving || presetBusy) return;
+      event.preventDefault(); message.textContent = '';
+      stick.pointer = event.pointerId; element.setPointerCapture(event.pointerId);
+      element.setAttribute('data-joystick-held',''); update(event);
+    };
+    element.onpointermove = update;
+    function end(event) {
+      if (stick.pointer === null || event.pointerId !== stick.pointer) return;
+      stick.pointer = null; element.removeAttribute('data-joystick-held'); thumb.style.transform = 'translate(0px,0px)';
+      if (kind === 'pan') joystickVector.x = joystickVector.y = 0;
+      else { joystickVector.z = 0; element.setAttribute('aria-valuenow','0'); }
+      joystickDirty = true; sendJoystick();
+    }
+    element.onpointerup = element.onpointercancel = element.onlostpointercapture = end;
+  }
+  attachJoystick('#panStick','pan'); attachJoystick('#zoomStick','zoom');
+  setInterval(() => { if (joystickActive()) { joystickDirty = true; sendJoystick(); } },400);
   function updateMode(mode) {
     const current = modeButtons.find(button => button.dataset.mode === mode);
     modeButtons.forEach(button => button.setAttribute('aria-pressed', button === current));
@@ -299,6 +407,7 @@
     if (changed && !presetsView.hidden) loadPresets();
   }
   async function refresh() {
+    if (joystickActive() || joystickPending || held || pendingStop || document.hidden) return;
     const revision = ++statusRevision;
     try {
       const data = await request('/status');
@@ -309,6 +418,7 @@
       statusLabel.textContent = `${protocolName} ${data.ptz ? 'conectado' : 'indisponível'}`;
       statusLabel.title = data.failure || '';
       axes = data.axes;
+      updateJoystickAvailability();
       const byDirection = {left:0,right:0,up:1,down:1,in:2,out:2};
       for (const button of moves) {
         if (button.dataset.axis !== 'focus') button.disabled = !axes[byDirection[button.dataset.direction]];
@@ -323,6 +433,8 @@
       if (revision !== statusRevision) return;
       statusLabel.dataset.online = false;
       statusLabel.textContent = 'Painel desconectado';
+      axes = [false,false,false,false];
+      updateJoystickAvailability();
     }
   }
   async function sendMove() {
@@ -341,6 +453,7 @@
   }
   function start(button) {
     if (held || pendingStop || changingMode || saving || presetBusy || button.disabled) return;
+    releaseJoysticks();
     held = button;
     held.dataset.held = '';
     message.textContent = '';
@@ -348,6 +461,7 @@
     heartbeat = setInterval(sendMove, 600);
   }
   function release() {
+    releaseJoysticks();
     if (!held) return;
     clearInterval(heartbeat);
     delete held.dataset.held;
@@ -359,7 +473,7 @@
       pendingStop = Promise.resolve(pendingMove).catch(() => {})
         .then(() => request('/stop', true))
         .catch(error => { message.textContent = error.message; })
-        .finally(() => { pendingStop = null; });
+        .finally(() => { pendingStop = null; if (joystickDirty) sendJoystick(); });
     }
     return pendingStop;
   }
@@ -379,16 +493,25 @@
       if ((event.key === ' ' || event.key === 'Enter') && held === button) release();
     };
   });
-  document.querySelector('#stop').onclick = () => held ? release() : stop();
+  document.querySelector('#stop').onclick = () => { release(); stop(); };
+  function keyboardVector() {
+    joystickVector.x = ((joystickKeys.has('ArrowRight') ? 1 : 0) - (joystickKeys.has('ArrowLeft') ? 1 : 0)) * document.querySelector('#pan').value / 18;
+    joystickVector.y = ((joystickKeys.has('ArrowUp') ? 1 : 0) - (joystickKeys.has('ArrowDown') ? 1 : 0)) * document.querySelector('#pan').value / 18;
+    joystickVector.z = ((joystickKeys.has('+') || joystickKeys.has('=') ? 1 : 0) - (joystickKeys.has('-') ? 1 : 0)) * document.querySelector('#zoom').value / 7;
+    if (!axes[0]) joystickVector.x = 0;
+    if (!axes[1]) joystickVector.y = 0;
+    if (!axes[2]) joystickVector.z = 0;
+    joystickDirty = true; sendJoystick();
+  }
   window.addEventListener('keydown', event => {
     if (controls.hidden || saving) return;
-    if (event.key === 'Escape') { held ? release() : stop(); return; }
-    if (event.target.matches('input') || !Object.hasOwn(keys, event.key)) return;
+    if (event.key === 'Escape') { release(); stop(); return; }
+    if (event.target.matches('input,select') || !Object.hasOwn(keys, event.key) || held || pendingStop || changingMode || presetBusy) return;
     event.preventDefault();
-    if (!event.repeat) start(moves.find(button => button.dataset.direction === keys[event.key]));
+    joystickKeys.add(event.key); keyboardVector();
   });
   window.addEventListener('keyup', event => {
-    if (held && held.dataset.direction === keys[event.key]) release();
+    if (joystickKeys.delete(event.key)) keyboardVector();
   });
   window.addEventListener('blur', release);
   window.addEventListener('pagehide', release);

@@ -23,6 +23,16 @@ Para recompilar, use `android/build.py` com JDK 17, Python 3, Android SDK plataf
 
 ## Instalação Windows
 
+### Controles por joystick — versão 1.3.0
+
+O aplicativo desktop e o painel do OBS compartilham os novos controles: joystick de pan/tilt com diagonais e velocidade proporcional ao deslocamento, e zoom vertical que volta ao centro ao soltar. Os limites de velocidade continuam ajustáveis. Os controles funcionam por mouse ou toque; telas multitoque permitem usar pan/tilt e zoom simultaneamente. As setas do teclado controlam pan/tilt e as teclas `+`/`−` controlam zoom. O botão **Parar tudo**, a troca de aba, a perda de foco e o watchdog interrompem os movimentos.
+
+VISCA TCP/UDP/Sony e VISCA serial enviam velocidades independentes de pan/tilt; ONVIF envia velocidades combinadas; USB UVC respeita os passos e eixos que o driver expõe. A alteração dos joysticks não adiciona preview de vídeo às versões Windows; o preview RTSP em tela cheia continua disponível na versão Android.
+
+Feche o PTZ Vision e o OBS antes de substituir os arquivos, para que o serviço local seja reiniciado com a interface nova.
+
+### Pacotes Windows
+
 Baixe os pacotes Windows x64 em [Releases](https://github.com/LuksMoreira/ptz-vision/releases).
 
 - **Plugin para OBS Studio 32.2.2**. Feche o OBS e o PTZ Vision se estiverem em uso. Execute `PTZ-Vision-OBS-Setup-Windows-x64.exe`, abra o OBS e selecione **Painéis → PTZ Vision**. O OBS precisa ter o componente Navegador. O instalador também permite remover o plugin em **Aplicativos instalados** do Windows.

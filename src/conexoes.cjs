@@ -145,6 +145,12 @@ function uvcDriver(connection) {
         in:[2,1], out:[2,-1], far:[3,1], near:[3,-1] }[direction];
       return call('step', property, sign, speed);
     },
+    async vector({x, y, z}) {
+      // UVC exposes finite driver steps rather than continuous velocities.
+      for (const [property, value, maximum] of [[0,x,18],[1,y,18],[2,z,7]]) {
+        if (value !== 0) await call('step', property, Math.sign(value), Math.max(1, Math.round(Math.abs(value) * maximum)));
+      }
+    },
     focus: async mode => { await call('focus', mode); return JSON.parse(await call('status')).focus; },
     capture: async () => ({ usb: JSON.parse(await call('position')) }),
     recall: position => call('recall', ...position.usb),
@@ -187,6 +193,11 @@ function onvifDriver(connection) {
         { panTilt:{ x:direction === 'left' ? -value : direction === 'right' ? value : 0,
           y:direction === 'down' ? -value : direction === 'up' ? value : 0 } };
       return ptz.continuousMove({...profile, velocity, timeout:1500});
+    },
+    async vector({x, y, z}) {
+      const ptz = (await open()).ptz;
+      if (x === 0 && y === 0 && z === 0) return ptz.stop({...profile, panTilt:true, zoom:true});
+      return ptz.continuousMove({...profile, velocity:{panTilt:{x,y}, zoom:{x:z}}, timeout:1500});
     },
     async capture() {
       const { position } = await (await open()).ptz.getStatus(profile);

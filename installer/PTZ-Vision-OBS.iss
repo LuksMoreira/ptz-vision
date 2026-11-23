@@ -1,5 +1,5 @@
 #ifndef PackageVersion
-  #define PackageVersion "1.1.1"
+  #define PackageVersion "1.3.0"
 #endif
 
 [Setup]

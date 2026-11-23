@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { bridge, viscaTransport, uvcDriver, onvifDriver } = require('./conexoes.cjs');
+const { readVector, panPacket, zoomPacket } = require('./joystick.cjs');
 const run = promisify(execFile);
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
@@ -132,6 +133,11 @@ function createDriver(target) {
         await visca([1, 4, register, opcode]);
       }
     },
+    async vector(value) {
+      // Stop the other axis even when only one thumb is released.
+      try { await visca(panPacket(value)); }
+      finally { await visca(zoomPacket(value)); }
+    },
     async focus(mode) {
       await visca([1, 4, 0x38, mode === 'auto' ? 2 : 3], true);
       return focusStatus();
@@ -182,6 +188,8 @@ async function move(axis, direction, speed) {
 }
 
 async function stopAll() {
+  clearTimeout(timers.joystick);
+  delete timers.joystick;
   try {
     await move('pan', 'stop', 1);
   } finally {
@@ -190,6 +198,21 @@ async function stopAll() {
     } finally {
       if (timers.focus) await move('focus', 'stop', 1);
     }
+  }
+}
+
+async function joystick(value) {
+  clearTimeout(timers.joystick);
+  const timer = setTimeout(() => {
+    serialize(() => {
+      if (timers.joystick === timer) return stopAll();
+    }).catch(console.error);
+  }, 1500);
+  timers.joystick = timer;
+  await driver.vector(value);
+  if (value.x === 0 && value.y === 0 && value.z === 0 && timers.joystick === timer) {
+    clearTimeout(timer);
+    delete timers.joystick;
   }
 }
 
@@ -239,7 +262,8 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, origin);
     if (url.pathname === '/release') {
       await serialize(async () => {
-        for (const axis of Object.keys(timers)) await move(axis, 'stop', 1);
+        if (timers.joystick) await stopAll();
+        else for (const axis of Object.keys(timers)) await move(axis, 'stop', 1);
       });
       return json(200, {});
     }
@@ -295,6 +319,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/stop') {
       await serialize(stopAll);
+      return json(200, {});
+    }
+    if (url.pathname === '/joystick') {
+      const value = readVector(url.searchParams);
+      if (!value) return json(400, { error: 'Posição do joystick inválida.' });
+      await serialize(() => joystick(value));
       return json(200, {});
     }
     if (url.pathname === '/focus') {
