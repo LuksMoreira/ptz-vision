@@ -37,6 +37,8 @@ A URL do painel é `http://127.0.0.1:8758/obs`. Se uma versão futura mudar o fo
 
 Foram verificados instalação/remoção com configurações fictícias, preservação de painéis e backups, reinstalação sem duplicatas, rejeição de configurações inválidas, inicialização do serviço e reutilização de uma única instância. Esses testes não alteraram a instalação real do OBS do usuário.
 
+A integração também foi instalada e verificada em **OBS Studio 32.1.2 no Windows x64**, sem atualização do OBS. Foram confirmados o serviço local respondendo, o cadastro e carregamento do painel **PTZ Vision Web** e a presença dos joysticks pan/tilt e zoom no navegador integrado. A DLL nativa legada foi desativada de forma reversível. A validação de movimento com uma câmera real continua dependente da configuração do dispositivo.
+
 ### Controles por joystick — versão 1.3.0
 
 O aplicativo desktop e o painel do OBS compartilham os novos controles: joystick de pan/tilt com diagonais e velocidade proporcional ao deslocamento, e zoom vertical que volta ao centro ao soltar. Os limites de velocidade continuam ajustáveis. Os controles funcionam por mouse ou toque; telas multitoque permitem usar pan/tilt e zoom simultaneamente. As setas do teclado controlam pan/tilt e as teclas `+`/`−` controlam zoom. O botão **Parar tudo**, a troca de aba, a perda de foco e o watchdog interrompem os movimentos.
