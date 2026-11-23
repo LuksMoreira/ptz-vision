@@ -1,0 +1,63 @@
+package com.ptzvision.android;
+
+import java.io.*;
+import java.net.*;
+import javax.xml.parsers.*;
+import org.w3c.dom.*;
+
+/** ONVIF Profile S media and PTZ services, using advertised endpoints. */
+public final class Onvif {
+    private final String device,host,requestedProfile;
+    private final CameraHttp http;
+    private String media,ptz,profile;
+    public Onvif(String device,String profile,String user,String password)throws Exception{
+        this.device=device;host=new URL(device).getHost();requestedProfile=profile;http=new CameraHttp(user,password);
+    }
+    private static Element first(Element root,String name){NodeList l=root.getElementsByTagNameNS("*",name);return l.getLength()==0?null:(Element)l.item(0);}
+    private static String text(Element root,String name)throws IOException{Element e=first(root,name);if(e==null)throw new IOException("Resposta ONVIF sem "+name);return e.getTextContent();}
+    private Element soap(String endpoint,String ns,String command,String inner)throws Exception{
+        String body="<s:Envelope xmlns:s='http://www.w3.org/2003/05/soap-envelope' xmlns:t='http://www.onvif.org/ver10/schema'><s:Header>"+http.security()+"</s:Header><s:Body><p:"+command+" xmlns:p='"+ns+"'>"+inner+"</p:"+command+"></s:Body></s:Envelope>";
+        String result=http.request(endpoint,ns+"/"+command,body);
+        if(result.toUpperCase(java.util.Locale.ROOT).contains("<!DOCTYPE")||result.contains("<!ENTITY"))throw new IOException("XML ONVIF inválido.");
+        DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);factory.setExpandEntityReferences(false);
+        Element root=factory.newDocumentBuilder().parse(new ByteArrayInputStream(result.getBytes("UTF-8"))).getDocumentElement();
+        if(first(root,"Fault")!=null)throw new IOException("A câmera recusou a operação ONVIF. Confira perfil, credenciais e relógio.");
+        return root;
+    }
+    private String endpoint(Element capabilities,String service)throws Exception{
+        Element e=first(capabilities,service);if(e==null)throw new IOException("A câmera não oferece o serviço ONVIF "+service);
+        URL url=new URL(text(e,"XAddr"));
+        if(!url.getHost().equals(host)||url.getUserInfo()!=null||(!url.getProtocol().equals("http")&&!url.getProtocol().equals("https")))throw new IOException("O serviço ONVIF anunciou outro endereço. Configure o IP anunciado pela câmera.");
+        return url.toString();
+    }
+    private void open()throws Exception{
+        if(profile!=null)return;
+        Element caps=soap(device,"http://www.onvif.org/ver10/device/wsdl","GetCapabilities","<p:Category>All</p:Category>");
+        media=endpoint(caps,"Media");ptz=endpoint(caps,"PTZ");
+        Element profiles=soap(media,"http://www.onvif.org/ver10/media/wsdl","GetProfiles","");
+        NodeList list=profiles.getElementsByTagNameNS("*","Profiles");
+        for(int i=0;i<list.getLength();i++){
+            Element e=(Element)list.item(i);String token=e.getAttribute("token");
+            if((requestedProfile.isEmpty()&&first(e,"PTZConfiguration")!=null)||token.equals(requestedProfile)){profile=token;break;}
+        }
+        if(profile==null)throw new IOException("Nenhum perfil ONVIF com PTZ. Verifique o token nas configurações.");
+    }
+    private String token(){return "<p:ProfileToken>"+CameraHttp.xml(profile)+"</p:ProfileToken>";}
+    private Element call(String name,String body)throws Exception{open();return soap(ptz,"http://www.onvif.org/ver20/ptz/wsdl",name,token()+body);}
+    public double[] position()throws Exception{
+        Element status=call("GetStatus","");Element p=first(status,"Position");
+        if(p==null)return null;Element xy=first(p,"PanTilt"),z=first(p,"Zoom");if(xy==null||z==null)return null;
+        double[] v={Double.parseDouble(xy.getAttribute("x")),Double.parseDouble(xy.getAttribute("y")),Double.parseDouble(z.getAttribute("x"))};
+        for(double n:v)if(!Double.isFinite(n))throw new IOException("Posição ONVIF inválida.");return v;
+    }
+    public void move(String axis,String direction,int speed)throws Exception{
+        if(axis.equals("focus")) {if(direction.equals("stop"))return;throw new IOException("Foco indisponível neste modo ONVIF.");}
+        if(direction.equals("stop")){call("Stop","<p:PanTilt>"+axis.equals("pan")+"</p:PanTilt><p:Zoom>"+axis.equals("zoom")+"</p:Zoom>");return;}
+        double v=speed/(axis.equals("pan")?18.0:7.0);
+        String velocity=axis.equals("zoom")?"<t:Zoom x='"+(direction.equals("in")?v:-v)+"'/>":"<t:PanTilt x='"+(direction.equals("left")?-v:direction.equals("right")?v:0)+"' y='"+(direction.equals("down")?-v:direction.equals("up")?v:0)+"'/>";
+        call("ContinuousMove","<p:Velocity>"+velocity+"</p:Velocity><p:Timeout>PT1.5S</p:Timeout>");
+    }
+    public void stop()throws Exception{call("Stop","<p:PanTilt>true</p:PanTilt><p:Zoom>true</p:Zoom>");}
+    public void recall(double[] v)throws Exception{call("AbsoluteMove","<p:Position><t:PanTilt x='"+v[0]+"' y='"+v[1]+"'/><t:Zoom x='"+v[2]+"'/></p:Position>");}
+    public String stream()throws Exception{open();return text(soap(media,"http://www.onvif.org/ver10/media/wsdl","GetStreamUri","<p:StreamSetup><t:Stream>RTP-Unicast</t:Stream><t:Transport><t:Protocol>RTSP</t:Protocol></t:Transport></p:StreamSetup>"+token()),"Uri");}
+}

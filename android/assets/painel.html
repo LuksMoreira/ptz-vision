@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'none'; connect-src 'none'">
+<title>PTZ Vision</title>
+<style>
+  :root { color-scheme:dark; font:16px Inter,"Segoe UI",sans-serif; background:#0e1317; color:#f0f5f6; --accent:#8debd4; --muted:#a2b5bf; --border:#30404a; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 35% 0%, #183239, transparent 60%); }
+  main { max-width:1120px; padding:clamp(28px,7vw,90px) 24px 36px; margin:auto; }
+  header { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:18px; margin-bottom:24px; padding-bottom:24px; border-bottom:1px solid var(--border); }
+  h1 { font-size:clamp(2.1rem,6vw,3.3rem); letter-spacing:-.045em; margin:0; }
+  h2 { font-size:1.15rem; letter-spacing:-.02em; margin:0 0 20px; }
+  p { color:var(--muted); margin:6px 0; }
+  .status { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border); border-radius:30px; padding:8px 14px; font-size:.85rem; color:var(--muted); }
+  .status::before { content:""; width:7px; height:7px; background:currentColor; border-radius:50%; }
+  .status[data-online="true"] { color:var(--accent); border-color:#3e6e66; background:#15312e; }
+  .layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  section { display:flex; flex-direction:column; background:#171f26; border:1px solid var(--border); border-radius:18px; padding:22px; box-shadow:0 8px 22px #0002; }
+  .tracking p { margin-top:10px; }
+  .camera-details { align-items:center; padding-top:14px; border-top:1px solid var(--border); color:var(--muted); }
+  .camera-details p { margin:0; }
+  button { font:inherit; font-size:.93rem; font-weight:600; color:inherit; background:#222f38; border:1px solid #394d59; border-radius:10px; padding:10px 12px; cursor:pointer; touch-action:manipulation; user-select:none; }
+  button[data-axis] { touch-action:none; }
+  button:hover:not(:disabled) { background:#30434e; border-color:#587481; }
+  button[data-held],button[aria-pressed="true"],button[aria-pressed="true"]:hover { background:var(--accent); color:#102923; border-color:var(--accent); }
+  button:disabled { color:#8798a1; background:#1a242c; border-color:#2d3a43; cursor:default; }
+  button:focus-visible,a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .pad {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-areas:". up ." "left stop right" ". down .";
+    gap:8px; width:100%; max-width:250px; margin:0 auto 16px;
+  }
+  .pad button { min-height:44px; }
+  .pad button[data-axis] { font-size:1.22rem; }
+  .pad .up { grid-area:up; }
+  .pad [data-direction="left"] { grid-area:left; }
+  .pad .stop { grid-area:stop; }
+  .pad [data-direction="right"] { grid-area:right; }
+  .pad .down { grid-area:down; }
+  .stop { color:#ffc2b4; background:#392829; border-color:#674343; }
+  .zoom,.modes { display:flex; flex-wrap:wrap; gap:8px; }
+  .zoom { margin-bottom:16px; }
+  .zoom button,.focus-modes button { flex:1; min-height:44px; }
+  .focus-modes { margin-bottom:12px; }
+  label { display:grid; grid-template-columns:auto 1fr 2ch; align-items:center; gap:10px; color:var(--muted); margin-top:auto; font-size:.85rem; }
+  input { accent-color:var(--accent); width:100%; min-width:0; margin:0; }
+  output { color:#e1edef; text-align:right; font-variant-numeric:tabular-nums; }
+  footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:18px; font-size:.9rem; }
+  a { color:var(--accent); }
+  #message { min-height:1.4em; color:#ffd0bf; }
+  [hidden] { display:none !important; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+  .settings { max-width:520px; }
+  .settings form { display:grid; gap:12px; }
+  .settings label { display:block; color:var(--muted); }
+  .settings input { background:#10181e; color:inherit; border:1px solid var(--border); border-radius:10px; font:inherit; padding:11px 12px; }
+  .settings input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .settings select { width:100%; background:#10181e; color:inherit; border:1px solid var(--border); border-radius:10px; font:inherit; padding:11px 12px; }
+  .settings .field { display:grid; gap:7px; }
+  .settings .toggle { display:flex; align-items:center; gap:9px; }
+  .settings .toggle input { width:auto; }
+  .video-help { margin-top:22px; padding-top:16px; border-top:1px solid var(--border); display:grid; gap:8px; }
+  .desktop-app .obs-video-help { display:none; }
+  .desktop-app main { padding-top:32px; }
+  .settings button { justify-self:start; background:var(--accent); border-color:var(--accent); color:#102923; }
+  .settings button:hover:not(:disabled) { background:#b0f5e4; }
+  #settingsMessage { min-height:1.4em; }
+  #settingsMessage[data-error="true"] { color:#ffd0bf; }
+  .presets { max-width:680px; }
+  .presets form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+  .presets form label { grid-column:1/-1; }
+  .presets form button { justify-self:stretch; min-height:44px; }
+  .preset-list { list-style:none; padding:0; margin:8px 0 0; }
+  .preset-list li { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+  .preset-list li span { flex:1 1 140px; overflow-wrap:anywhere; }
+  .preset-list button { background:#222f38; border-color:#394d59; color:inherit; }
+  .preset-list button:hover:not(:disabled) { background:#30434e; }
+  .preset-list .delete { color:#ffc2b4; }
+  #presetMessage { min-height:1.4em; }
+  #presetMessage[data-error="true"] { color:#ffd0bf; }
+  .obs-dock main { padding:14px 12px 10px; }
+  .obs-dock header { display:none; }
+  .obs-dock .tabs { margin-bottom:12px; }
+  .obs-dock .layout { grid-template-columns:1fr; gap:10px; }
+  .obs-dock section { padding:14px; border-radius:12px; }
+  .obs-dock h2 { margin-bottom:12px; }
+  .obs-dock footer { margin-top:12px; }
+  @media(max-width:620px) { .layout,.presets form { grid-template-columns:1fr; } main { padding-inline:16px; } }
+  .pad { max-width:360px; gap:12px; }
+  .pad button { min-height:68px; }
+  button { min-height:48px; }
+  .zoom button { min-height:60px; }
+  input[type=range] { min-height:44px; }
+  .desktop-app main { padding-top:24px; }
+  .settings { max-width:720px; }
+  .status[data-online=false] { color:#ffc2b4; }
+</style>
+<main>
+  <header>
+    <div><h1>PTZ Vision</h1><p>Android · Controle direto pelo Wi-Fi</p></div>
+  </header>
+  <nav class="tabs" aria-label="Painel">
+    <button type="button" aria-pressed="true" aria-controls="controlsView">Controles</button>
+    <button type="button" aria-pressed="false" aria-controls="presetsView">Presets</button>
+    <button type="button" aria-pressed="false" aria-controls="settingsView">Configurações</button>
+  </nav>
+  <div id="controlsView">
+  <div class="layout">
+    <section>
+      <h2>Pan e tilt</h2>
+      <div class="pad">
+        <button class="up" data-axis="pan" data-direction="up" aria-label="Subir">↑</button>
+        <button data-axis="pan" data-direction="left" aria-label="Esquerda">←</button>
+        <button class="stop" id="stop">Parar</button>
+        <button data-axis="pan" data-direction="right" aria-label="Direita">→</button>
+        <button class="down" data-axis="pan" data-direction="down" aria-label="Descer">↓</button>
+      </div>
+      <label for="pan">Velocidade <input id="pan" type="range" min="1" max="18" value="5"><output for="pan">5</output></label>
+    </section>
+    <section>
+      <h2>Zoom óptico</h2>
+      <div class="zoom">
+        <button data-axis="zoom" data-direction="out">− Afastar</button>
+        <button data-axis="zoom" data-direction="in">+ Aproximar</button>
+      </div>
+      <label for="zoom">Velocidade <input id="zoom" type="range" min="1" max="7" value="3"><output for="zoom">3</output></label>
+    </section>
+    <section class="tracking">
+      <h2>Rastreamento da câmera</h2>
+      <div class="modes">
+        <button data-mode="Off" aria-pressed="false">Desligado</button>
+        <button data-mode="Single_Track" aria-pressed="false">Seguir pessoa</button>
+        <button data-mode="Frame_Track" aria-pressed="false">Enquadramento</button>
+      </div>
+      <p id="trackingStatus"></p>
+    </section>
+    <section>
+      <h2>Foco</h2>
+      <div class="modes focus-modes" role="group" aria-label="Modo de foco">
+        <button data-focus="auto" aria-pressed="false">Automático</button>
+        <button data-focus="manual" aria-pressed="false">Manual</button>
+      </div>
+      <div class="zoom">
+        <button data-axis="focus" data-direction="near" disabled>Mais perto</button>
+        <button data-axis="focus" data-direction="far" disabled>Mais longe</button>
+      </div>
+      <label for="focus">Velocidade <input id="focus" type="range" min="1" max="7" value="3" disabled><output for="focus">3</output></label>
+    </section>
+  </div>
+  <footer><span>Segure para mover. Solte para parar. Tablet e câmera devem estar na mesma rede.</span>
+    <a id="cameraLink" target="_blank" rel="noopener" hidden>Abrir painel da câmera ↗</a></footer>
+  <p id="message" role="status"></p>
+  </div>
+  <section class="settings presets" id="presetsView" hidden>
+    <h2>Presets de posição</h2>
+    <form id="presetForm">
+      <label for="presetName">Nome do preset</label>
+      <input id="presetName" type="text" maxlength="60" required autocomplete="off">
+      <button type="submit">Salvar posição atual</button>
+    </form>
+    <ul class="preset-list" id="presetList"></ul>
+    <p id="presetEmpty">Consultando posições salvas…</p>
+    <p id="presetMessage" role="status"></p>
+  </section>
+  <section class="settings" id="settingsView" hidden>
+    <h2>Conexão da câmera</h2>
+    <form id="cameraSettings">
+      <div class="field">
+        <label for="mode">Protocolo de controle</label>
+        <select id="mode" name="mode">
+          <option value="visca-tcp">IP · VISCA TCP</option>
+          <option value="visca-udp">IP · VISCA UDP simples</option>
+          <option value="visca-sony">IP · VISCA over IP (Sony)</option>
+          <option value="onvif">IP · ONVIF</option>
+        </select>
+      </div>
+      <div class="field" data-connection="ip">
+        <label for="cameraIp">Endereço IPv4</label>
+        <input id="cameraIp" name="host" type="text" inputmode="decimal" maxlength="15" required autocomplete="off"
+          spellcheck="false" placeholder="192.168.1.100">
+        <label for="port">Porta da câmera</label>
+        <input id="port" name="port" type="number" min="1" max="65535" required>
+      </div>
+      <div class="field" data-connection="visca-sony" hidden>
+        <label for="localPort">Porta UDP local (0 para automática)</label>
+        <input id="localPort" name="localPort" type="number" min="0" max="65535" value="0" required>
+      </div>
+      <div class="field" data-connection="ip" hidden>
+        <label class="toggle"><input type="checkbox" name="runpu" value="true">Rastreamento nativo Runpu via IP</label>
+      </div>
+      <div class="field" data-connection="onvif" hidden>
+        <label for="endpoint">Caminho do serviço ONVIF</label>
+        <input id="endpoint" name="endpoint" value="/onvif/device_service" maxlength="150" required>
+        <label for="profile">Token do perfil (opcional)</label>
+        <input id="profile" name="profile" maxlength="100">
+        <label class="toggle"><input type="checkbox" name="secure" value="true">Usar HTTPS</label>
+      </div>
+      <div class="field" data-connection="uvc" hidden>
+        <label for="device">Dispositivo de vídeo do Windows</label>
+        <select id="device" name="device" required></select>
+        <p>O driver define quais eixos e modos de foco estão disponíveis.</p>
+      </div>
+      <div class="field" data-connection="serial" hidden>
+        <label for="com">Porta COM</label>
+        <select id="com" name="com" required></select>
+        <label for="baud">Velocidade serial (baud)</label>
+        <select id="baud" name="baud">
+          <option>2400</option><option>4800</option><option selected>9600</option><option>19200</option>
+          <option>38400</option><option>57600</option><option>115200</option>
+        </select>
+        <label for="unit">Endereço VISCA (1–7)</label>
+        <input id="unit" name="unit" type="number" min="1" max="7" value="1" required>
+      </div>
+      <div class="field">
+        <label for="username">Usuário da câmera (ONVIF / Runpu)</label>
+        <input id="username" name="username" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <label for="password">Senha da câmera</label>
+        <input id="password" name="password" type="password" maxlength="256" autocomplete="off">
+        <p>Deixe a senha vazia para manter a senha salva do mesmo IP e usuário.</p>
+        <label class="toggle"><input type="checkbox" name="clearPassword" value="true">Apagar a senha salva</label>
+      </div>
+      <button id="reloadDevices" type="button" hidden>Atualizar dispositivos</button>
+      <button type="submit">Salvar conexão</button>
+    </form>
+    <p id="settingsMessage" role="status"></p>
+    <div class="video-help"><p>Este aplicativo controla a câmera. A exibição do vídeo RTSP pode ser feita em um player compatível.</p>
+      <div class="obs-video-help">
+        <h2>Vídeo no OBS</h2>
+        <p><strong>USB</strong> · adicione um Dispositivo de captura de vídeo e selecione a câmera.</p>
+        <p><strong>NDI</strong> · use uma fonte NDI com o DistroAV instalado.</p>
+        <p><strong>RTSP, RTMP, HTTP e SRT</strong> · informe a URL compatível com a câmera em uma Fonte de mídia do OBS.</p>
+      </div>
+      <button id="detectRtsp" type="button" hidden>Consultar URL RTSP da câmera ONVIF</button>
+      <input id="streamUri" aria-label="URL RTSP da câmera" readonly hidden>
+    </div>
+  </section>
+  <footer class="camera-details">
+    <p>Controle de câmera <span id="cameraAddress"></span></p>
+    <span class="status" id="status">Consultando câmera…</span>
+  </footer>
+</main>
+<script>
+  window.ptzVisionDesktop = true;
+  let bridgeId = 0;
+  const bridgePending = new Map();
+  window.ptzReply = (id, data, ok) => {
+    const entry = bridgePending.get(id);
+    if (!entry) return;
+    bridgePending.delete(id); clearTimeout(entry.timer);
+    if (ok) entry.resolve(data); else entry.reject(new Error(data.error || 'Falha de comunicação'));
+  };
+  function nativeRequest(url, post) {
+    return new Promise((resolve, reject) => {
+      const id = String(++bridgeId);
+      const timer = setTimeout(() => { bridgePending.delete(id); reject(new Error('A câmera demorou a responder.')); }, 20000);
+      bridgePending.set(id, {resolve, reject, timer});
+      PtzAndroid.request(id, url, post);
+    });
+  }
+
+  if (location.pathname === '/obs') document.body.classList.add('obs-dock');
+  if (window.ptzVisionDesktop) document.body.classList.add('desktop-app');
+  const statusLabel = document.querySelector('#status');
+  const message = document.querySelector('#message');
+  const trackLabel = document.querySelector('#trackingStatus');
+  const modeButtons = [...document.querySelectorAll('[data-mode]')];
+  const focusButtons = [...document.querySelectorAll('[data-focus]')];
+  const moves = [...document.querySelectorAll('[data-axis]')];
+  const keys = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right', '+':'in', '=':'in', '-':'out' };
+  const controls = document.querySelector('#controlsView');
+  const settingsView = document.querySelector('#settingsView');
+  const settingsForm = document.querySelector('#cameraSettings');
+  const cameraInput = document.querySelector('#cameraIp');
+  const protocol = document.querySelector('#mode');
+  const detectRtsp = document.querySelector('#detectRtsp');
+  const streamUri = document.querySelector('#streamUri');
+  const reloadDevices = document.querySelector('#reloadDevices');
+  const protocolNames = {
+    'visca-tcp':'VISCA TCP', 'visca-udp':'VISCA UDP', 'visca-sony':'VISCA Sony',
+    onvif:'ONVIF', uvc:'USB UVC', serial:'VISCA serial'
+  };
+  const settingsMessage = document.querySelector('#settingsMessage');
+  const cameraLink = document.querySelector('#cameraLink');
+  const presetsView = document.querySelector('#presetsView');
+  const presetForm = document.querySelector('#presetForm');
+  const presetName = document.querySelector('#presetName');
+  const presetList = document.querySelector('#presetList');
+  const presetEmpty = document.querySelector('#presetEmpty');
+  const presetMessage = document.querySelector('#presetMessage');
+  let presetsCamera, presetBusy = false, presetRevision = 0;
+  let activeConnection, cameraKey, statusRevision = 0, saving = false;
+  let axes = [false,false,false,false], presetSupport = false;
+  let held, heartbeat, pendingMove, pendingStop, changingMode = false;
+
+  async function request(url, post = false) {
+    return nativeRequest(url, post);
+  }
+  function updateMode(mode) {
+    const current = modeButtons.find(button => button.dataset.mode === mode);
+    modeButtons.forEach(button => button.setAttribute('aria-pressed', button === current));
+    modeButtons.forEach(button => { button.disabled = !mode; });
+    trackLabel.textContent = current ? '' : mode ? `Modo da câmera: ${mode}`
+      : activeConnection?.runpu ? 'Tracking Runpu indisponível. Confira usuário, senha e a configuração da câmera.'
+      : 'O rastreamento integrado depende do fabricante e do protocolo.';
+  }
+  function updateFocus(mode) {
+    focusButtons.forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.focus === mode);
+      button.disabled = !mode;
+    });
+    document.querySelectorAll('[data-axis="focus"],#focus').forEach(control => {
+      control.disabled = mode !== 'manual' || !axes[3];
+    });
+    if (mode !== 'manual' && held?.dataset.axis === 'focus') release();
+  }
+  function updateAddress({id, connection}) {
+    const changed = id !== cameraKey || connection.mode !== activeConnection?.mode;
+    cameraKey = id;
+    activeConnection = connection;
+    const address = connection.host || connection.com || 'Câmera USB';
+    document.querySelector('#cameraAddress').textContent = `· ${address}`;
+    cameraLink.href = connection.host ? `http://${connection.host}/` : '#';
+    cameraLink.hidden = !connection.host;
+    detectRtsp.hidden = connection.mode !== 'onvif';
+    if (changed) streamUri.hidden = true;
+    if (changed && !presetsView.hidden) loadPresets();
+  }
+  async function refresh() {
+    if (held || pendingMove || pendingStop || document.hidden) return;
+    const revision = ++statusRevision;
+    try {
+      const data = await request('/status');
+      if (revision !== statusRevision) return;
+      updateAddress(data);
+      statusLabel.dataset.online = data.ptz;
+      const protocolName = protocolNames[data.connection.mode];
+      statusLabel.textContent = `${protocolName} ${data.ptz ? 'conectado' : 'indisponível'}`;
+      statusLabel.title = data.failure || '';
+      if (!data.ptz) message.textContent = data.failure || 'Configure o IP da câmera na aba Configurações.';
+      else if (!held) message.textContent = '';
+      axes = data.axes;
+      const byDirection = {left:0,right:0,up:1,down:1,in:2,out:2};
+      for (const button of moves) {
+        if (button.dataset.axis !== 'focus') button.disabled = !axes[byDirection[button.dataset.direction]];
+      }
+      presetSupport = data.presetSupport;
+      presetForm.querySelector('button').disabled = !presetSupport || presetBusy;
+      if (!changingMode) {
+        updateMode(data.tracking);
+        updateFocus(data.focus);
+      }
+    } catch {
+      if (revision !== statusRevision) return;
+      statusLabel.dataset.online = false;
+      statusLabel.textContent = 'Painel desconectado';
+    }
+  }
+  async function sendMove() {
+    if (!held || pendingMove) return;
+    const { axis, direction } = held.dataset;
+    const speed = document.getElementById(axis).value;
+    try {
+      pendingMove = request(`/move?axis=${axis}&direction=${direction}&speed=${speed}`, true);
+      await pendingMove;
+    } catch (error) {
+      message.textContent = error.message;
+      release();
+    } finally {
+      pendingMove = null;
+    }
+  }
+  function start(button) {
+    if (held || pendingStop || changingMode || saving || presetBusy || button.disabled) return;
+    held = button;
+    held.dataset.held = '';
+    message.textContent = '';
+    sendMove();
+    heartbeat = setInterval(sendMove, 600);
+  }
+  function release() {
+    if (!held) return;
+    clearInterval(heartbeat);
+    delete held.dataset.held;
+    held = null;
+    stop();
+  }
+  function stop() {
+    if (!pendingStop) {
+      pendingStop = Promise.resolve(pendingMove).catch(() => {})
+        .then(() => request('/stop', true))
+        .catch(error => { message.textContent = error.message; })
+        .finally(() => { pendingStop = null; });
+    }
+    return pendingStop;
+  }
+  moves.forEach(button => {
+    button.onpointerdown = event => {
+      if (event.button !== 0 || held) return;
+      button.setPointerCapture(event.pointerId);
+      start(button);
+    };
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = () => {
+      if (held === button) release();
+    };
+    button.onkeydown = event => {
+      if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) start(button);
+    };
+    button.onkeyup = event => {
+      if ((event.key === ' ' || event.key === 'Enter') && held === button) release();
+    };
+  });
+  document.querySelector('#stop').onclick = () => held ? release() : stop();
+  window.addEventListener('keydown', event => {
+    if (controls.hidden || saving) return;
+    if (event.key === 'Escape') { held ? release() : stop(); return; }
+    if (event.target.matches('input') || !Object.hasOwn(keys, event.key)) return;
+    event.preventDefault();
+    if (!event.repeat) start(moves.find(button => button.dataset.direction === keys[event.key]));
+  });
+  window.addEventListener('keyup', event => {
+    if (held && held.dataset.direction === keys[event.key]) release();
+  });
+  window.addEventListener('blur', release);
+  window.addEventListener('pagehide', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  async function changeMode(endpoint, mode, update) {
+    if (changingMode || saving || presetBusy) return;
+    changingMode = true;
+    release();
+    message.textContent = '';
+    try {
+      await pendingStop;
+      const data = await request(`/${endpoint}?mode=${mode}`, true);
+      update(data[endpoint]);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      changingMode = false;
+      refresh();
+    }
+  }
+  modeButtons.forEach(button => button.onclick = () => changeMode('tracking', button.dataset.mode, updateMode));
+  focusButtons.forEach(button => button.onclick = () => changeMode('focus', button.dataset.focus, updateFocus));
+  document.querySelectorAll('input[type="range"]').forEach(input => {
+    input.oninput = () => { input.nextElementSibling.value = input.value; };
+  });
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  const ipPorts = {'visca-tcp':5678, 'visca-udp':1259, 'visca-sony':52381, onvif:80};
+  function showConnectionFields() {
+    const mode = protocol.value;
+    for (const group of settingsForm.querySelectorAll('[data-connection]')) {
+      const kind = group.dataset.connection;
+      const visible = kind === mode || (kind === 'ip' && mode in ipPorts);
+      group.hidden = !visible;
+      group.querySelectorAll('input,select').forEach(field => { field.disabled = !visible; });
+    }
+    reloadDevices.hidden = mode !== 'uvc' && mode !== 'serial';
+  }
+  async function loadDevices() {
+    reloadDevices.disabled = true;
+    try {
+      const { devices, ports } = await request('/devices');
+      for (const [name, entries] of [['device',devices],['com',ports.map(port => ({id:port,name:port}))]]) {
+        const select = settingsForm.elements.namedItem(name);
+        const current = select.value || activeConnection?.[name];
+        select.replaceChildren(new Option(entries.length ? 'Selecione…' : 'Nenhum dispositivo encontrado', ''));
+        entries.forEach(entry => select.append(new Option(entry.name, entry.id)));
+        if (current && entries.some(entry => entry.id === current)) select.value = current;
+      }
+    } catch (error) {
+      settingsMessage.dataset.error = true;
+      settingsMessage.textContent = error.message;
+    } finally {
+      reloadDevices.disabled = false;
+    }
+  }
+  function fillSettings() {
+    if (!activeConnection) return;
+    for (const field of settingsForm.querySelectorAll('[name]')) {
+      const value = activeConnection[field.name];
+      if (field.type === 'checkbox') field.checked = value === true;
+      else if (value !== undefined && field.name !== 'device' && field.name !== 'com') field.value = value;
+    }
+    showConnectionFields();
+    if (!reloadDevices.hidden) loadDevices();
+  }
+  protocol.onchange = () => {
+    if (protocol.value in ipPorts) settingsForm.elements.namedItem('port').value = ipPorts[protocol.value];
+    showConnectionFields();
+    if (!reloadDevices.hidden) loadDevices();
+  };
+  reloadDevices.onclick = loadDevices;
+  cameraLink.onclick = event => { event.preventDefault(); release(); PtzAndroid.openCamera(); };
+  detectRtsp.onclick = async () => {
+    detectRtsp.disabled = true;
+    try {
+      const data = await request('/stream');
+      streamUri.value = data.uri;
+      streamUri.hidden = false;
+      streamUri.select();
+    } catch (error) {
+      settingsMessage.dataset.error = true;
+      settingsMessage.textContent = error.message;
+    } finally { detectRtsp.disabled = false; }
+  };
+  tabs.forEach(tab => tab.onclick = () => {
+    const view = tab.getAttribute('aria-controls');
+    if (view !== controls.id) release();
+    if (view === settingsView.id && settingsView.hidden) fillSettings();
+    tabs.forEach(button => button.setAttribute('aria-pressed', button === tab));
+    [controls, settingsView, presetsView].forEach(panel => { panel.hidden = panel.id !== view; });
+    if (view === presetsView.id && !presetBusy) loadPresets();
+  });
+  function showPresetMessage(text, error = false) {
+    presetMessage.dataset.error = error;
+    presetMessage.textContent = text;
+  }
+  function renderPresets(data) {
+    presetsCamera = data.camera;
+    presetList.replaceChildren();
+    presetEmpty.hidden = data.presets.length > 0;
+    presetEmpty.textContent = 'Nenhuma posição salva para esta câmera.';
+    for (const preset of data.presets) {
+      const row = document.createElement('li');
+      const name = document.createElement('span');
+      const recall = document.createElement('button');
+      const remove = document.createElement('button');
+      name.textContent = preset.name;
+      recall.textContent = 'Chamar';
+      remove.textContent = 'Excluir';
+      remove.className = 'delete';
+      recall.setAttribute('aria-label', `Chamar ${preset.name}`);
+      remove.setAttribute('aria-label', `Excluir ${preset.name}`);
+      recall.onclick = () => actOnPreset('/presets/recall', { id:preset.id }, 'Comando de posição enviado.');
+      remove.onclick = () => {
+        if (confirm(`Excluir o preset “${preset.name}”?`)) {
+          actOnPreset('/presets/delete', { id:preset.id }, 'Preset excluído.');
+        }
+      };
+      row.append(name, recall, remove);
+      presetList.append(row);
+    }
+  }
+  async function loadPresets() {
+    const revision = ++presetRevision;
+    try {
+      const data = await request('/presets');
+      if (revision === presetRevision) renderPresets(data);
+    } catch (error) {
+      if (revision === presetRevision) showPresetMessage(error.message, true);
+    }
+  }
+  async function actOnPreset(endpoint, fields, success) {
+    if (presetBusy || saving || changingMode || !presetsCamera) return false;
+    presetBusy = true;
+    ++presetRevision;
+    const buttons = [...presetsView.querySelectorAll('button')];
+    buttons.forEach(button => { button.disabled = true; });
+    showPresetMessage('Aguarde…');
+    try {
+      await pendingStop;
+      const query = new URLSearchParams({ camera:presetsCamera, ...fields });
+      const data = await request(`${endpoint}?${query}`, true);
+      renderPresets(data);
+      showPresetMessage(success);
+      return true;
+    } catch (error) {
+      showPresetMessage(error.message, true);
+      loadPresets();
+      return false;
+    } finally {
+      presetBusy = false;
+      buttons.forEach(button => { button.disabled = false; });
+      presetForm.querySelector('button').disabled = !presetSupport;
+    }
+  }
+  presetForm.onsubmit = async event => {
+    event.preventDefault();
+    if (await actOnPreset('/presets', { name:presetName.value }, 'Posição salva.')) presetName.value = '';
+  };
+  settingsForm.onsubmit = async event => {
+    event.preventDefault();
+    if (saving || presetBusy) return;
+    const query = new URLSearchParams(new FormData(settingsForm));
+    saving = true;
+    const submit = settingsForm.querySelector('button');
+    submit.disabled = true;
+    cameraInput.readOnly = true;
+    settingsMessage.dataset.error = false;
+    settingsMessage.textContent = 'Salvando…';
+    try {
+      await pendingStop;
+      const data = await request(`/settings?${query}`, true);
+      ++statusRevision;
+      updateAddress(data);
+      statusLabel.dataset.online = false;
+      statusLabel.textContent = 'Consultando câmera…';
+      updateFocus(null);
+      updateMode(null);
+      settingsForm.elements.password.value = '';
+      settingsForm.elements.clearPassword.checked = false;
+      settingsMessage.textContent = 'Conexão salva no tablet. Confira o status abaixo.';
+      refresh();
+    } catch (error) {
+      settingsMessage.dataset.error = true;
+      settingsMessage.textContent = error.message;
+    } finally {
+      saving = false;
+      submit.disabled = false;
+      cameraInput.readOnly = false;
+    }
+  };
+  showConnectionFields();
+  request('/settings').then(data => {
+    if (activeConnection || saving) return;
+    updateAddress(data);
+    if (!settingsView.hidden) fillSettings();
+    if (!data.configured) document.querySelector('[aria-controls="settingsView"]').click();
+  }).catch(() => {});
+  refresh();
+  setInterval(refresh, 4000);
+</script>
+</html>

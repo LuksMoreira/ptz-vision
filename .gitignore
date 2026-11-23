@@ -6,3 +6,12 @@ config.json
 node_modules/
 src/camera-bridge.exe
 plugin/camera-bridge.exe
+
+# Android: arquivos locais de build e assinatura privada
+*.jks
+*.keystore
+*.p12
+ptz-vision-assinatura/
+/ANDROID_KEYSTORE
+/PTZ-Vision-Android.apk
+__pycache__/

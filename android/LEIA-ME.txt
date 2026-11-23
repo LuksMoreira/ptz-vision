@@ -1,0 +1,58 @@
+PTZ VISION ANDROID 1.0.0 — LENOVO TAB P11
+
+Instalação
+1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.
+2. Se solicitado pelo Android, permita que o gerenciador de arquivos instale aplicativos dessa origem.
+3. Abra PTZ Vision. A primeira abertura mostra as configurações.
+4. Conecte o tablet à mesma rede local da câmera. A câmera pode estar no cabo de rede e o tablet no Wi-Fi. Redes de convidados com isolamento entre dispositivos não permitem esse controle.
+5. Informe protocolo, IPv4 e porta da câmera e toque em Salvar conexão.
+6. Aguarde o status conectado. Segure os botões para mover e solte para parar.
+
+Protocolo e portas
+VISCA TCP: porta conforme o fabricante, frequentemente 5678.
+VISCA UDP simples: porta conforme o fabricante, frequentemente 1259.
+VISCA over IP Sony: porta 52381; a porta local começa em 0 (automática).
+ONVIF: normalmente porta 80 e caminho /onvif/device_service. Ative ONVIF na câmera e use um usuário com permissão PTZ. O perfil PTZ é escolhido automaticamente quando o token fica vazio.
+O protocolo precisa ser compatível com a câmera; as portas sugeridas não substituem o manual do fabricante.
+
+Recursos
+- Controle direto de rede, sem depender de computador, Node.js ou OBS.
+- Pan, tilt e zoom; foco automático/manual quando oferecido via VISCA.
+- Salvar, chamar e excluir posições no tablet; depende da consulta de posição absoluta da câmera.
+- ONVIF Media1/Profile S: status, movimento, parada, posição absoluta e consulta de URL RTSP.
+- Rastreamento nativo Runpu para modelos com CGI compatível; usa usuário e senha cadastrados na configuração. Não é rastreamento por IA executado no tablet.
+- Credenciais/configurações em armazenamento privado, criptografadas com chave do Android Keystore; backup automático desativado.
+- Solicitação de parada ao soltar, sair de tela ou colocar o aplicativo em segundo plano. Watchdog tenta parar movimentos sem renovação após cerca de 1,3 s; ONVIF também envia timeout de 1,5 s. Perda de rede impede garantir a entrega de qualquer comando, incluindo parada.
+
+Limites desta versão
+- Android 8.0 ou superior; APK universal sem bibliotecas nativas específicas de processador.
+- Não inclui visualizador de vídeo RTSP/NDI nem integração OBS dentro do Android.
+- Não inclui USB UVC, adaptadores COM/serial ou componentes exclusivos do Windows.
+- ONVIF Media2, recursos de foco ONVIF e serviços que anunciam outro IP não são suportados nesta versão.
+- HTTPS valida o certificado normalmente; certificados próprios não confiáveis serão recusados.
+- Algumas câmeras exigem data/hora corretas para autenticação ONVIF.
+- Projeto compilado, assinatura e alinhamento verificados. Protocolos testados com simuladores locais e interface testada em navegador, em retrato e paisagem. Ainda não instalado/testado fisicamente no Lenovo Tab P11 ou com a câmera do usuário.
+
+Assinatura e futuras atualizações
+O APK tem assinatura própria de distribuição direta, sem publicação na Play Store.
+Guarde a pasta ptz-vision-assinatura em local privado: contém a chave e sua senha para assinar atualizações compatíveis. A chave não é incorporada ao APK nem ao ZIP do código-fonte.
+Não publique essa pasta. Se perder a chave, outra assinatura normalmente exigirá desinstalar o aplicativo para instalar futuras versões, removendo as configurações locais.
+
+Código-fonte e compilação
+Adaptação do repositório privado LuksMoreira/ptz-vision, árvore main e816d2501d5e90c50182e13cc151e7d75cae507a.
+Projeto original sob GNU GPL versão 2: veja LICENSE. Esta adaptação é distribuída sob a mesma licença, com o código-fonte correspondente.
+src/: backend Java nativo Android, transportes VISCA e cliente ONVIF.
+assets/painel.html: interface original adaptada para toque e ponte Android assíncrona.
+res/: ícone vetorial do aplicativo.
+tests/NetworkTests.java: testes com câmeras VISCA/ONVIF simuladas e autenticação Digest.
+
+Requisitos para compilar: Python 3, JDK 17, Android SDK com platforms;android-35 e build-tools;35.0.0.
+Defina JAVA_HOME, ANDROID_SDK_ROOT, PTZ_KEYSTORE (caminho absoluto da chave), PTZ_STOREPASS (senha) e PTZ_KEY_ALIAS=ptzvision.
+Execute python build.py. Opcional: PTZ_BUILD_DIR e PTZ_APK_OUTPUT definem os destinos.
+Para uma atualização, aumente android:versionCode no AndroidManifest.xml e use a mesma chave.
+
+Documentação técnica
+https://developer.android.com/build/building-cmdline
+https://developer.android.com/privacy-and-security/risks/insecure-webview-native-bridges
+https://www.onvif.org/ver20/ptz/wsdl/ptz.wsdl
+https://www.onvif.org/ver10/media/wsdl/media.wsdl

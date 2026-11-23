@@ -2,7 +2,22 @@
 
 Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
-## Instalação
+## Android — Lenovo Tab P11
+
+A versão Android controla as câmeras diretamente pela rede Wi-Fi, sem depender de computador ou OBS. Requer Android 8.0 ou superior.
+
+- [Baixar APK Android 1.0.0](android/apk/PTZ-Vision-Android.apk?raw=true).
+- [Instruções, recursos e limitações](android/LEIA-ME.txt).
+- [Código-fonte Android](android/) e [testes de protocolos](android/tests/NetworkTests.java).
+- [SHA-256 do APK](android/apk/SHA256SUMS).
+
+Instale o APK no tablet, conecte-o à mesma rede da câmera e informe o protocolo, IP e porta em **Configurações**. Compatível com VISCA TCP, VISCA UDP simples, VISCA over IP Sony e ONVIF Media1/Profile S. Foco e rastreamento Runpu dependem da câmera. Esta versão oferece controle PTZ e consulta de URL RTSP; não inclui reprodução de vídeo, USB UVC ou portas seriais do Windows.
+
+O APK foi compilado e assinado, com assinatura/alinhamento verificados. Os testes de rede com câmeras simuladas e os testes de interface em retrato/paisagem passaram. A validação física no Lenovo Tab P11 e com a câmera do usuário ainda está pendente.
+
+Para recompilar, use `android/build.py` com JDK 17, Python 3, Android SDK plataforma 35/build-tools 35.0.0 e as variáveis de assinatura descritas nas instruções. As chaves privadas de assinatura e suas senhas ficam fora deste repositório.
+
+## Instalação Windows
 
 Baixe os pacotes Windows x64 em [Releases](https://github.com/LuksMoreira/ptz-vision/releases).
 
