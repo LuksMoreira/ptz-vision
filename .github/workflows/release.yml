@@ -28,4 +28,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = (Get-ChildItem -Path dist -File | Where-Object { $_.Extension -in '.exe','.zip' }).FullName
-          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "PTZ Vision $env:GITHUB_REF_NAME" --notes "Aplicativo desktop independente e plugin para OBS Studio 32.2.2, com instaladores executáveis e pacotes ZIP para Windows x64."
+          $notes = "Desktop com aba Live e controles touchscreen; dock OBS Web sem vínculo binário com OBS/Qt. O pacote OBS nativo é legado e exige a versão de OBS indicada no README."
+          $existing = @(gh release view $env:GITHUB_REF_NAME --json assets --jq '.assets[].name' 2>$null)
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "PTZ Vision $env:GITHUB_REF_NAME" --notes $notes
+          } else {
+            # Preserve already verified packages uploaded manually for this release.
+            $missing = @($assets | Where-Object { $existing -notcontains [IO.Path]::GetFileName($_) })
+            if ($missing.Count) { gh release upload $env:GITHUB_REF_NAME @missing }
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar os pacotes no GitHub Releases.' }
