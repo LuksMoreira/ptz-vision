@@ -1,0 +1,38 @@
+PTZ VISION OBS WEB 1.0
+
+Integração por Painel de Navegador Personalizado do próprio OBS. Nenhuma DLL do PTZ Vision é carregada dentro do OBS. O serviço de controle roda separadamente no Windows e o OBS exibe http://127.0.0.1:8758/obs.
+
+Esse desenho elimina a dependência de uma versão específica do SDK do OBS e do Qt. Atualizações normais do OBS não exigem recompilar uma DLL PTZ Vision. Ainda é necessário que o OBS mantenha suporte a painéis de navegador, e nenhuma implementação pode garantir compatibilidade com toda versão futura.
+
+INSTALAÇÃO
+1. Extraia TODO o pacote em uma pasta.
+2. Feche o OBS.
+3. Execute Instalar-PTZ-Vision-OBS-Web.cmd.
+4. Abra o OBS. Em Painéis, habilite PTZ Vision Web.
+5. Configure a câmera no próprio painel.
+
+O instalador copia os arquivos para %LOCALAPPDATA%\Programs\PTZ Vision OBS Web, adiciona somente seu painel à lista existente do OBS, faz backup do arquivo INI alterado e cria atalhos no menu Iniciar e na inicialização do Windows. Perfis, cenas e outros painéis são preservados. O módulo nativo antigo do PTZ Vision, se encontrado na pasta padrão, é renomeado para .disabled-by-web-dock (não apagado).
+
+O serviço inicia oculto no login do Windows. Também é possível usar OBS + PTZ Vision no menu Iniciar para iniciar o serviço e abrir o OBS. O serviço fica restrito a 127.0.0.1 e compartilha as configurações e presets do aplicativo desktop. Não precisa ficar com a janela desktop aberta.
+
+SE O PAINEL NÃO APARECER APÓS UMA FUTURA ATUALIZAÇÃO DO OBS
+Abra Painéis > Painéis de navegador personalizados (Custom Browser Docks), crie PTZ Vision Web com a URL http://127.0.0.1:8758/obs e inicie o serviço pelo menu Iniciar. A configuração manual é a alternativa caso o formato interno do arquivo de configuração do OBS mude.
+
+COMPATIBILIDADE E LIMITES
+- Windows x64 com suporte ao runtime Node incluído. OBS com Painéis de Navegador Personalizados e componente Navegador instalado.
+- Inclui os joysticks pan/tilt e zoom, diagonais, retorno ao centro, presets, tracking e foco conforme os recursos da câmera.
+- A ponte camera-bridge.exe é um processo separado para USB/serial do Windows; não é um plugin OBS e não depende do SDK/Qt do OBS.
+- O vídeo continua sendo configurado como fonte no OBS. Este pacote é o painel de controle de câmeras.
+- Se o painel for fechado durante movimento, o watchdog do serviço tenta parar após cerca de 1,5 segundo; perda de rede pode impedir a entrega da parada.
+- Se já houver um serviço PTZ Vision na mesma porta, ele é reutilizado. Feche versões antigas se a interface exibida for anterior aos joysticks.
+- OBS portátil: Instalar.ps1 aceita -ObsConfigDir apontando para a pasta que contém user.ini/global.ini. O cadastro manual do painel também funciona.
+
+DESINSTALAÇÃO
+Feche o OBS e execute Desinstalar.ps1 com PowerShell na pasta instalada. O script remove apenas o painel identificado do PTZ Vision e seus atalhos, encerra somente o Node cujo executável pertence a essa instalação e restaura a DLL legada se ela foi desativada por esta instalação. Backups e arquivos ficam na pasta para remoção manual. As configurações da câmera não são excluídas.
+
+FONTES TÉCNICAS
+https://github.com/obsproject/obs-browser/blob/master/README.md
+https://github.com/obsproject/obs-studio/blob/32.1.2/frontend/widgets/OBSBasic_Browser.cpp
+https://github.com/obsproject/obs-studio/blob/master/frontend/widgets/OBSBasic_Browser.cpp
+
+Código sob a licença GPL v2 do projeto. Licenças do runtime e da ponte acompanham a pasta runtime.

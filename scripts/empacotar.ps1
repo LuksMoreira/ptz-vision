@@ -58,6 +58,9 @@ Copy-Item -LiteralPath "$root/README.md" -Destination $desktop
 Compress-Archive -Path "$obs/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-OBS-Windows-x64.zip') -Force
 Compress-Archive -Path "$desktop/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-Desktop-Windows-x64.zip') -Force
 
+# Browser-dock distribution has no binary dependency on OBS or Qt.
+& (Join-Path $PSScriptRoot 'empacotar-obs-web.ps1') -Runtime $Runtime -NodeLicense $NodeLicense -OutDir $OutDir
+
 if ($InnoCompiler) {
     $compiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
     & $compiler "/DPluginSource=$obs/ptz-vision" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-OBS.iss"

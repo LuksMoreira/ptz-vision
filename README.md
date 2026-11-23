@@ -23,6 +23,20 @@ Para recompilar, use `android/build.py` com JDK 17, Python 3, Android SDK plataf
 
 ## Instalação Windows
 
+### OBS Web — integração recomendada, sem DLL do OBS
+
+A nova distribuição **PTZ Vision OBS Web** usa um Painel de Navegador Personalizado do próprio OBS e um serviço local separado. Ela não carrega uma DLL PTZ Vision no OBS e não vincula o projeto ao SDK do OBS nem ao Qt. Atualizações normais do OBS não exigem recompilar o painel; ainda é necessário que o OBS mantenha o recurso de painéis de navegador. Não há garantia absoluta para toda versão futura.
+
+- [Instruções de instalação, recuperação manual e remoção](obs-web/LEIA-ME.txt).
+- [Instalador por usuário](obs-web/Instalar.ps1), [serviço local](obs-web/Iniciar-Servico.ps1) e [testes isolados de instalação](tests/obs-web.test.ps1).
+- [Empacotamento OBS Web](scripts/empacotar-obs-web.ps1).
+
+Extraia o pacote `PTZ-Vision-OBS-Web-Windows-x64.zip`, feche o OBS e execute `Instalar-PTZ-Vision-OBS-Web.cmd`. O instalador cadastra **PTZ Vision Web**, preserva os outros painéis, guarda backup do INI alterado e configura o início oculto do serviço no login do Windows. O módulo nativo legado, se encontrado na pasta padrão, é desativado por renomeação reversível. Não é necessário atualizar o OBS para instalar esse painel.
+
+A URL do painel é `http://127.0.0.1:8758/obs`. Se uma versão futura mudar o formato do arquivo de configuração, o painel também pode ser adicionado manualmente em **Painéis de navegador personalizados**. O serviço e a interface web continuam sendo os mesmos.
+
+Foram verificados instalação/remoção com configurações fictícias, preservação de painéis e backups, reinstalação sem duplicatas, rejeição de configurações inválidas, inicialização do serviço e reutilização de uma única instância. Esses testes não alteraram a instalação real do OBS do usuário.
+
 ### Controles por joystick — versão 1.3.0
 
 O aplicativo desktop e o painel do OBS compartilham os novos controles: joystick de pan/tilt com diagonais e velocidade proporcional ao deslocamento, e zoom vertical que volta ao centro ao soltar. Os limites de velocidade continuam ajustáveis. Os controles funcionam por mouse ou toque; telas multitoque permitem usar pan/tilt e zoom simultaneamente. As setas do teclado controlam pan/tilt e as teclas `+`/`−` controlam zoom. O botão **Parar tudo**, a troca de aba, a perda de foco e o watchdog interrompem os movimentos.
@@ -35,8 +49,8 @@ Feche o PTZ Vision e o OBS antes de substituir os arquivos, para que o serviço 
 
 Baixe os pacotes Windows x64 em [Releases](https://github.com/LuksMoreira/ptz-vision/releases).
 
-- **Plugin para OBS Studio 32.2.2**. Feche o OBS e o PTZ Vision se estiverem em uso. Execute `PTZ-Vision-OBS-Setup-Windows-x64.exe`, abra o OBS e selecione **Painéis → PTZ Vision**. O OBS precisa ter o componente Navegador. O instalador também permite remover o plugin em **Aplicativos instalados** do Windows.
-- **Plugin em ZIP**. Extraia o pacote e execute `Instalar-PTZ-Vision.cmd`.
+- **Plugin nativo legado para OBS Studio 32.2.2**. Feche o OBS e o PTZ Vision se estiverem em uso. Execute `PTZ-Vision-OBS-Setup-Windows-x64.exe`, abra o OBS e selecione **Painéis → PTZ Vision**. O OBS precisa ter o componente Navegador. O instalador também permite remover o plugin em **Aplicativos instalados** do Windows.
+- **Plugin nativo legado em ZIP**. Extraia o pacote e execute `Instalar-PTZ-Vision.cmd`.
 - **Aplicativo desktop independente**. Execute `PTZ-Vision-Desktop-Setup-Windows-x64.exe` e abra **PTZ Vision** pelo menu Iniciar. O app usa uma janela própria e inicia o serviço de controle automaticamente. O instalador prepara o Microsoft Edge WebView2 Runtime se for necessário.
 - **Desktop em ZIP**. Extraia o pacote e abra `PTZ-Vision.exe`. Essa opção usa o WebView2 Runtime instalado no Windows.
 
