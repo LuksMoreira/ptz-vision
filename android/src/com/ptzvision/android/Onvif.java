@@ -58,6 +58,10 @@ public final class Onvif {
         call("ContinuousMove","<p:Velocity>"+velocity+"</p:Velocity><p:Timeout>PT1.5S</p:Timeout>");
     }
     public void stop()throws Exception{call("Stop","<p:PanTilt>true</p:PanTilt><p:Zoom>true</p:Zoom>");}
+    public void vector(double x,double y,double z)throws Exception{
+        if(x==0&&y==0&&z==0){stop();return;}
+        call("ContinuousMove","<p:Velocity><t:PanTilt x='"+x+"' y='"+y+"'/><t:Zoom x='"+z+"'/></p:Velocity><p:Timeout>PT1.5S</p:Timeout>");
+    }
     public void recall(double[] v)throws Exception{call("AbsoluteMove","<p:Position><t:PanTilt x='"+v[0]+"' y='"+v[1]+"'/><t:Zoom x='"+v[2]+"'/></p:Position>");}
     public String stream()throws Exception{open();return text(soap(media,"http://www.onvif.org/ver10/media/wsdl","GetStreamUri","<p:StreamSetup><t:Stream>RTP-Unicast</t:Stream><t:Transport><t:Protocol>RTSP</t:Protocol></t:Transport></p:StreamSetup>"+token()),"Uri");}
 }

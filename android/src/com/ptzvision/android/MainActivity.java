@@ -4,7 +4,11 @@ import android.app.*;
 import android.os.*;
 import android.webkit.*;
 import android.view.*;
+import android.widget.FrameLayout;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.content.Intent;
 import org.json.JSONObject;
@@ -13,31 +17,52 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends Activity {
     private WebView web;
+    private TextureView video;
+    private MediaPlayer player;
+    private Surface surface;
+    private String pendingSource;
+    private boolean previewWanted;
+    private int videoWidth,videoHeight;
     private Controller controller;
+    private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService watchdog=Executors.newSingleThreadScheduledExecutor();
-    private final AtomicInteger generation=new AtomicInteger();
+    private final AtomicInteger generation=new AtomicInteger(),previewGeneration=new AtomicInteger();
     private volatile boolean active;
+    private Runnable videoTimeout;
+
     @Override public void onCreate(Bundle state){
         super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setStatusBarColor(Color.rgb(14,19,23));getWindow().setNavigationBarColor(Color.rgb(14,19,23));
-        if(Build.VERSION.SDK_INT>=35)getWindow().setDecorFitsSystemWindows(true);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if(Build.VERSION.SDK_INT>=28){WindowManager.LayoutParams params=getWindow().getAttributes();params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;getWindow().setAttributes(params);}
         try{controller=new Controller(this);}catch(Exception e){new AlertDialog.Builder(this).setTitle("PTZ Vision").setMessage("Não foi possível abrir as configurações: "+Controller.message(e)).setPositiveButton("Fechar",(d,w)->finish()).show();return;}
-        web=new WebView(this);web.setBackgroundColor(Color.rgb(14,19,23));
+        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);
+        video=new TextureView(this);video.setAlpha(0);root.addView(video,new FrameLayout.LayoutParams(-1,-1));
+        video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+            public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){surface=new Surface(t);if(pendingSource!=null&&active)play(pendingSource,previewGeneration.get());}
+            public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){fitVideo();}
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture t){releasePlayer();if(surface!=null){surface.release();surface=null;}return true;}
+            public void onSurfaceTextureUpdated(SurfaceTexture t){}
+        });
+        web=new WebView(this);web.setBackgroundColor(Color.TRANSPARENT);
         web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(false);
         web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
         web.getSettings().setSupportMultipleWindows(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
-                Uri u=r.getUrl();if(u.toString().equals("https://ptzvision.local/"))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("painel.html"));}catch(Exception ignored){}
+                if(r.getUrl().toString().equals("https://ptzvision.local/"))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("painel.html"));}catch(Exception ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
         });
-        web.addJavascriptInterface(new Bridge(),"PtzAndroid");
-        web.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();});
-        setContentView(web);web.loadUrl("https://ptzvision.local/");
+        web.addJavascriptInterface(new Bridge(),"PtzAndroid");root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            int left=insets.getSystemWindowInsetLeft(),top=insets.getSystemWindowInsetTop(),right=insets.getSystemWindowInsetRight(),bottom=insets.getSystemWindowInsetBottom();
+            if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){left=Math.max(left,insets.getDisplayCutout().getSafeInsetLeft());top=Math.max(top,insets.getDisplayCutout().getSafeInsetTop());right=Math.max(right,insets.getDisplayCutout().getSafeInsetRight());bottom=Math.max(bottom,insets.getDisplayCutout().getSafeInsetBottom());}
+            web.setPadding(left,top,right,bottom);return insets.consumeSystemWindowInsets();
+        });
+        setContentView(root);web.loadUrl("https://ptzvision.local/");
         watchdog.scheduleWithFixedDelay(()->controller.expire(),200,200,TimeUnit.MILLISECONDS);
     }
     public final class Bridge {
@@ -47,17 +72,59 @@ public final class MainActivity extends Activity {
             worker.execute(()->{
                 try{
                     if(post&&(!active||epoch!=generation.get())&&!url.startsWith("/stop")&&!url.startsWith("/release"))throw new Exception("Aplicativo em pausa. Tente novamente.");
-                    JSONObject result=controller.handle(url,post);reply(id,result,true);
+                    reply(id,controller.handle(url,post),true);
                 }catch(Exception e){try{reply(id,new JSONObject().put("error",Controller.message(e)),false);}catch(Exception ignored){}}
             });
         }
-        @JavascriptInterface public void openCamera(){
-            worker.execute(()->{try{String host=controller.handle("/settings",false).getString("camera");runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("http://"+host+"/")));}catch(Exception ignored){}});}catch(Exception ignored){}});
-        }
+        @JavascriptInterface public void previewStart(){runOnUiThread(()->startPreview());}
+        @JavascriptInterface public void previewStop(){runOnUiThread(()->{previewWanted=false;previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();videoEvent("idle","Preview parado.");});}
+        @JavascriptInterface public void openCamera(){worker.execute(()->{try{String host=controller.handle("/settings",false).getString("camera");runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("http://"+host+"/")));}catch(Exception ignored){}});}catch(Exception ignored){}});}
     }
+    private void startPreview(){
+        if(!active||controller==null)return;
+        previewWanted=true;int epoch=previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();
+        videoEvent("loading","Conectando ao vídeo…");
+        worker.execute(()->{
+            try{String source=controller.previewSource();runOnUiThread(()->{if(active&&previewWanted&&epoch==previewGeneration.get()){pendingSource=source;if(surface!=null)play(source,epoch);}});}
+            catch(Exception e){runOnUiThread(()->{if(epoch==previewGeneration.get())videoEvent("error",Controller.message(e));});}
+        });
+    }
+    private void play(String source,int epoch){
+        releasePlayer();MediaPlayer p=new MediaPlayer();player=p;
+        final boolean[] rendered={false};
+        p.setVolume(0,0);p.setSurface(surface);
+        p.setOnVideoSizeChangedListener((mp,w,h)->{if(player==p){videoWidth=w;videoHeight=h;fitVideo();}});
+        p.setOnPreparedListener(mp->{if(player==p&&active&&epoch==previewGeneration.get()){p.start();}});
+        p.setOnInfoListener((mp,what,extra)->{
+            if(player!=p)return true;
+            if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START){rendered[0]=true;video.setAlpha(1);cancelVideoTimeout();videoEvent("live","Ao vivo");}
+            else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_END&&rendered[0])videoEvent("live","Ao vivo");
+            else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START)videoEvent("loading","Aguardando vídeo…");
+            return true;
+        });
+        p.setOnErrorListener((mp,what,extra)->{if(player==p){releasePlayer();videoEvent("error","Não foi possível reproduzir. Confira URL RTSP, credenciais e stream H.264 na câmera.");}return true;});
+        p.setOnCompletionListener(mp->{if(player==p){releasePlayer();videoEvent("error","O vídeo foi encerrado. Toque em Reconectar.");}});
+        try{
+            p.setDataSource(source);p.prepareAsync();
+            videoTimeout=()->{if(player==p){releasePlayer();videoEvent("error","Sem imagem após 15 segundos. Confira a URL RTSP e a rede da câmera.");}};
+            ui.postDelayed(videoTimeout,15000);
+        }catch(Exception e){releasePlayer();videoEvent("error","Não foi possível abrir o stream RTSP. Confira a configuração do vídeo.");}
+    }
+    private void fitVideo(){
+        if(videoWidth<=0||videoHeight<=0||video.getWidth()==0||video.getHeight()==0)return;
+        float ratio=(float)videoWidth/videoHeight,viewRatio=(float)video.getWidth()/video.getHeight();
+        Matrix matrix=new Matrix();matrix.setScale(ratio<viewRatio?ratio/viewRatio:1,ratio>viewRatio?viewRatio/ratio:1,video.getWidth()/2f,video.getHeight()/2f);video.setTransform(matrix);
+    }
+    private void cancelVideoTimeout(){if(videoTimeout!=null){ui.removeCallbacks(videoTimeout);videoTimeout=null;}}
+    private void releasePlayer(){cancelVideoTimeout();if(video!=null)video.setAlpha(0);if(player!=null){MediaPlayer old=player;player=null;old.setOnErrorListener(null);old.setOnPreparedListener(null);old.setOnInfoListener(null);old.setOnCompletionListener(null);old.release();}}
+    private void videoEvent(String state,String message){if(web!=null)web.evaluateJavascript("window.ptzVideo&&window.ptzVideo("+JSONObject.quote(state)+","+JSONObject.quote(message)+")",null);}
     private void reply(String id,JSONObject result,boolean ok){String script="window.ptzReply("+JSONObject.quote(id)+","+result.toString()+","+ok+")";runOnUiThread(()->{if(web!=null)web.evaluateJavascript(script,null);});}
-    @Override protected void onResume(){super.onResume();active=true;if(web!=null)web.onResume();}
-    @Override protected void onPause(){active=false;generation.incrementAndGet();if(web!=null){web.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);web.onPause();}if(controller!=null)worker.execute(()->{try{controller.stop();}catch(Exception ignored){}});super.onPause();}
-    @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("(()=>{if(document.querySelector('#controlsView').hidden){document.querySelector('[aria-controls=controlsView]').click();return true;}return false;})()",result->{if(!"true".equals(result))finish();});else super.onBackPressed();}
-    @Override protected void onDestroy(){active=false;generation.incrementAndGet();watchdog.shutdown();worker.shutdown();if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onResume(){super.onResume();active=true;if(web!=null)web.onResume();if(previewWanted)startPreview();}
+    @Override protected void onPause(){
+        active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();
+        if(web!=null){web.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);web.onPause();}
+        if(controller!=null)worker.execute(()->{try{controller.stop();}catch(Exception ignored){}});super.onPause();
+    }
+    @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.ptzBack?window.ptzBack():false",result->{if(!"true".equals(result))finish();});else super.onBackPressed();}
+    @Override protected void onDestroy(){active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();watchdog.shutdown();worker.shutdown();releasePlayer();if(surface!=null){surface.release();surface=null;}if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
 }

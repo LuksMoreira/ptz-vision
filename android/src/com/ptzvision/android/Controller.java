@@ -86,6 +86,21 @@ final class Controller {
         if(failure!=null)throw failure;
     }
     synchronized void expire(){long now=System.currentTimeMillis();for(String axis:new HashSet<>(moving.keySet()))if(now-moving.get(axis)>1300){try{move(axis,"stop",1);moving.remove(axis);}catch(Exception ignored){/* Retry until stop is acknowledged. */}}}
+    synchronized String previewSource()throws Exception{
+        String source=connection.optString("streamUrl","").trim();
+        if(source.isEmpty()){
+            if(onvif==null)throw new IOException("Informe a URL RTSP nas configurações do vídeo.");
+            source=onvif.stream();
+        }
+        java.net.URI uri=new java.net.URI(source);
+        if(!"rtsp".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||!uri.getHost().equals(connection.optString("host")))throw new IOException("Use uma URL rtsp:// com o mesmo IP da câmera configurada.");
+        String user=connection.optString("username","");
+        // Saved credentials stay in native code and never enter the preview UI.
+        String authority=uri.getRawAuthority();
+        if(authority.contains("@"))authority=authority.substring(authority.lastIndexOf('@')+1);
+        if(!user.isEmpty())authority=Uri.encode(user)+":"+Uri.encode(password)+"@"+authority;
+        return new java.net.URI("rtsp://"+authority+(uri.getRawPath()==null?"":uri.getRawPath())+(uri.getRawQuery()==null?"":"?"+uri.getRawQuery())).toASCIIString();
+    }
     private String tracking(String desired)throws Exception{
         if(!connection.optBoolean("runpu"))return null;
         if(connection.optString("username").isEmpty())throw new IOException("Informe usuário e senha da câmera nas configurações.");
@@ -116,6 +131,13 @@ final class Controller {
             String host=param(u,"host"),mode=param(u,"mode");
             if(!ipv4(host)||!Arrays.asList("visca-tcp","visca-udp","visca-sony","onvif").contains(mode))throw new IOException("Confira o protocolo e o endereço IPv4.");
             JSONObject next=new JSONObject().put("host",host).put("mode",mode).put("port",integer(u,"port",1,65535)).put("runpu",param(u,"runpu").equals("true")).put("username",param(u,"username"));
+            String stream=param(u,"streamUrl").trim();
+            if(stream.length()>1024)throw new IOException("URL de vídeo muito longa.");
+            if(!stream.isEmpty()){
+                java.net.URI uri=new java.net.URI(stream);
+                if(!"rtsp".equalsIgnoreCase(uri.getScheme())||!host.equals(uri.getHost())||uri.getRawUserInfo()!=null||uri.getFragment()!=null||uri.getPort()>65535||uri.getPort()==0)throw new IOException("Informe rtsp://IP:porta/caminho com o mesmo IP da câmera, sem usuário ou senha na URL.");
+            }
+            next.put("streamUrl",stream);
             if(param(u,"username").length()>128||param(u,"password").length()>256)throw new IOException("Credenciais muito longas.");
             if(mode.equals("visca-sony"))next.put("localPort",integer(u,"localPort",0,65535));
             if(mode.equals("onvif")){
@@ -135,6 +157,22 @@ final class Controller {
             int speed=integer(u,"speed",1,axis.equals("pan")?18:7);
             if(!direction.equals("stop"))moving.put(axis,System.currentTimeMillis());
             move(axis,direction,speed);if(direction.equals("stop"))moving.remove(axis);return new JSONObject();
+        }
+        if(path.equals("/joystick")){
+            double x=Motion.value(param(u,"x")),y=Motion.value(param(u,"y")),z=Motion.value(param(u,"z"));
+            boolean pan=x!=0||y!=0,zoom=z!=0;
+            boolean hadPan=moving.containsKey("pan"),hadZoom=moving.containsKey("zoom");
+            long now=System.currentTimeMillis();if(pan)moving.put("pan",now);if(zoom)moving.put("zoom",now);
+            if(onvif!=null){
+                if(pan||zoom||hadPan||hadZoom)onvif.vector(x,y,z);
+                if(!pan)moving.remove("pan");if(!zoom)moving.remove("zoom");
+            }else{
+                Exception failure=null;
+                try{if(pan||hadPan)visca.send(false,Motion.pan(x,y));if(!pan)moving.remove("pan");}catch(Exception e){failure=e;}
+                try{if(zoom||hadZoom)visca.send(false,Motion.zoom(z));if(!zoom)moving.remove("zoom");}catch(Exception e){failure=e;}
+                if(failure!=null)throw failure;
+            }
+            return new JSONObject();
         }
         if(path.equals("/focus")){
             String mode=param(u,"mode");if(onvif!=null||!Arrays.asList("auto","manual").contains(mode))throw new IOException("Modo de foco indisponível.");

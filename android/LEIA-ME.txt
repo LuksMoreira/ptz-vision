@@ -1,4 +1,4 @@
-PTZ VISION ANDROID 1.0.0 — LENOVO TAB P11
+PTZ VISION ANDROID 1.1.0 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.
@@ -6,7 +6,13 @@ Instalação
 3. Abra PTZ Vision. A primeira abertura mostra as configurações.
 4. Conecte o tablet à mesma rede local da câmera. A câmera pode estar no cabo de rede e o tablet no Wi-Fi. Redes de convidados com isolamento entre dispositivos não permitem esse controle.
 5. Informe protocolo, IPv4 e porta da câmera e toque em Salvar conexão.
-6. Aguarde o status conectado. Segure os botões para mover e solte para parar.
+6. Informe também a URL RTSP do vídeo, no mesmo IP da câmera e sem credenciais na URL. Use os campos Usuário e Senha para autenticação. Em ONVIF, deixe a URL vazia para consultar automaticamente.
+7. Salve para abrir o preview. Se houver erro de vídeo, confira o caminho RTSP do modelo e habilite H.264 na câmera. Não é possível adivinhar o caminho RTSP de todas as marcas.
+8. O preview ocupa a tela. Arraste o joystick esquerdo para pan/tilt; quanto mais longe do centro, maior a velocidade. Movimentos diagonais são suportados.
+9. Arraste o controle vertical direito para cima (aproximar) ou para baixo (afastar). Ele volta ao centro ao soltar e envia parada. É possível usar joystick e zoom simultaneamente com dois dedos.
+10. O botão central TRACKING alterna seguir pessoa (Single_Track) e desligado (Off), quando a câmera Runpu compatível está configurada e responde à consulta de tracking.
+11. O botão PARAR TUDO interrompe os eixos. Configurações, presets e foco ficam nos botões superiores.
+12. O APK 1.1.0 usa o mesmo identificador e a mesma assinatura da versão anterior; instale por cima para preservar as configurações.
 
 Protocolo e portas
 VISCA TCP: porta conforme o fabricante, frequentemente 5678.
@@ -17,7 +23,10 @@ O protocolo precisa ser compatível com a câmera; as portas sugeridas não subs
 
 Recursos
 - Controle direto de rede, sem depender de computador, Node.js ou OBS.
-- Pan, tilt e zoom; foco automático/manual quando oferecido via VISCA.
+- Preview RTSP em player nativo Android (MediaPlayer + TextureView), com camada de controle transparente por cima, sem depender do navegador para decodificar RTSP.
+- Proporção do vídeo preservada, com faixas quando necessárias; áudio silenciado.
+- Joystick pan/tilt com velocidade por deslocamento, diagonais e controle vertical de zoom com retorno ao centro.
+- Foco automático/manual quando oferecido via VISCA.
 - Salvar, chamar e excluir posições no tablet; depende da consulta de posição absoluta da câmera.
 - ONVIF Media1/Profile S: status, movimento, parada, posição absoluta e consulta de URL RTSP.
 - Rastreamento nativo Runpu para modelos com CGI compatível; usa usuário e senha cadastrados na configuração. Não é rastreamento por IA executado no tablet.
@@ -26,12 +35,12 @@ Recursos
 
 Limites desta versão
 - Android 8.0 ou superior; APK universal sem bibliotecas nativas específicas de processador.
-- Não inclui visualizador de vídeo RTSP/NDI nem integração OBS dentro do Android.
+- Inclui preview RTSP compatível com o player nativo do Android; não inclui NDI nem integração OBS dentro do Android. A decodificação e a latência dependem do codec, perfil, câmera e rede. H.264 é a opção de compatibilidade inicial.
 - Não inclui USB UVC, adaptadores COM/serial ou componentes exclusivos do Windows.
 - ONVIF Media2, recursos de foco ONVIF e serviços que anunciam outro IP não são suportados nesta versão.
 - HTTPS valida o certificado normalmente; certificados próprios não confiáveis serão recusados.
 - Algumas câmeras exigem data/hora corretas para autenticação ONVIF.
-- Projeto compilado, assinatura e alinhamento verificados. Protocolos testados com simuladores locais e interface testada em navegador, em retrato e paisagem. Ainda não instalado/testado fisicamente no Lenovo Tab P11 ou com a câmera do usuário.
+- Projeto compilado, assinatura e alinhamento verificados. Protocolos testados com simuladores locais e interface testada em navegador, em retrato e paisagem, com movimento diagonal, zoom nas duas direções, retorno ao centro, tracking liga/desliga e dois contatos de toque simultâneos. A reprodução RTSP usa o player nativo e ainda não foi validada com vídeo/câmera reais. Ainda não instalado/testado fisicamente no Lenovo Tab P11 ou com a câmera do usuário.
 
 Assinatura e futuras atualizações
 O APK tem assinatura própria de distribuição direta, sem publicação na Play Store.
@@ -44,7 +53,7 @@ Projeto original sob GNU GPL versão 2: veja LICENSE. Esta adaptação é distri
 src/: backend Java nativo Android, transportes VISCA e cliente ONVIF.
 assets/painel.html: interface original adaptada para toque e ponte Android assíncrona.
 res/: ícone vetorial do aplicativo.
-tests/NetworkTests.java: testes com câmeras VISCA/ONVIF simuladas e autenticação Digest.
+tests/NetworkTests.java: testes com câmeras VISCA/ONVIF simuladas, autenticação Digest e conversão dos valores do joystick.
 
 Requisitos para compilar: Python 3, JDK 17, Android SDK com platforms;android-35 e build-tools;35.0.0.
 Defina JAVA_HOME, ANDROID_SDK_ROOT, PTZ_KEYSTORE (caminho absoluto da chave), PTZ_STOREPASS (senha) e PTZ_KEY_ALIAS=ptzvision.
@@ -56,3 +65,8 @@ https://developer.android.com/build/building-cmdline
 https://developer.android.com/privacy-and-security/risks/insecure-webview-native-bridges
 https://www.onvif.org/ver20/ptz/wsdl/ptz.wsdl
 https://www.onvif.org/ver10/media/wsdl/media.wsdl
+
+Preview: https://developer.android.com/reference/android/media/MediaPlayer
+Formatos: https://developer.android.com/media/platform/supported-formats
+
+Teste da interface: instale playwright em Python, execute python -m playwright install chromium e depois python tests/test_ui.py. Opcional: PTZ_CHROME aponta para um Chrome/Chromium existente. O teste usa uma ponte Android simulada e um fundo de teste identificado, sem câmera real. A imagem de teste é gerada em build/preview.png.

@@ -1,0 +1,80 @@
+import os,json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1];(root/'build').mkdir(exist_ok=True);panel=(root/'assets/painel.html').read_text(encoding='utf-8')
+with sync_playwright() as p:
+ browser=p.chromium.launch(headless=True,**({'executable_path':os.environ['PTZ_CHROME']} if os.environ.get('PTZ_CHROME') else {}))
+ page=browser.new_page(viewport={'width':1067,'height':667},device_scale_factor=1.5,has_touch=True)
+ errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.add_init_script('''
+ window.testCalls=[];window.testConfigured=true;window.testTracking='Off';
+ window.testConnection={mode:'visca-tcp',host:'192.168.1.100',port:5678,streamUrl:'rtsp://192.168.1.100:554/live',runpu:true,username:'operator'};
+ window.PtzAndroid={request(id,url,post){
+ testCalls.push({url,post});const u=new URL(url,'https://ptzvision.local');let data={};
+ if(u.pathname==='/settings'){
+ if(post){testConnection=Object.fromEntries(u.searchParams);testConnection.port=Number(testConnection.port);testConnection.runpu=testConnection.runpu==='true';testConfigured=true;}
+ data={camera:testConnection.host,id:testConnection.host,connection:testConnection,configured:testConfigured};
+ }else if(u.pathname==='/status') data={camera:testConnection.host,id:testConnection.host,connection:testConnection,ptz:true,axes:[true,true,true,true],focus:'manual',tracking:testTracking,presetSupport:true};
+ else if(u.pathname==='/presets')data={camera:testConnection.host,presets:[]};
+ else if(u.pathname==='/tracking'){testTracking=u.searchParams.get('mode');data={tracking:testTracking};}
+ else if(u.pathname==='/stream')data={uri:'rtsp://192.168.1.100:554/onvif'};
+ setTimeout(()=>ptzReply(id,data,true),25);
+ },previewStart(){setTimeout(()=>ptzVideo('live','Ao vivo'),30);},previewStop(){ptzVideo('idle','Preview parado.');},openCamera(){}};
+ ''')
+ page.route('https://ptzvision.local/',lambda route:route.fulfill(status=200,content_type='text/html',body=panel))
+ page.goto('https://ptzvision.local/');page.wait_for_timeout(250)
+ assert page.locator('#videoHint').is_hidden(),'Live video hides placeholder'
+ assert page.locator('#panStick').get_attribute('aria-disabled')=='false'
+ assert page.locator('#tracking').get_attribute('aria-pressed')=='false'
+ assert page.evaluate("getComputedStyle(document.body).backgroundColor==='rgba(0, 0, 0, 0)'"),'Transparent web layer for native video'
+ box=page.locator('#panStick').bounding_box();cx=box['x']+box['width']/2;cy=box['y']+box['height']/2
+ page.mouse.move(cx,cy);page.mouse.down();page.mouse.move(cx+48,cy-40);page.wait_for_timeout(120)
+ calls=page.evaluate('testCalls')
+ from urllib.parse import urlparse,parse_qs
+ def vectors(calls):return [dict((k,float(v[0])) for k,v in parse_qs(urlparse(c['url']).query).items()) for c in calls if c['url'].startswith('/joystick?')]
+ v=vectors(calls);assert any(c['x']>0 and c['y']>0 for c in v),'Diagonal joystick'
+ page.mouse.up();page.wait_for_timeout(180)
+ assert vectors(page.evaluate('testCalls'))[-1]=={'x':0,'y':0,'z':0},'Release pan sends neutral'
+ assert page.locator('#panStick .knob').evaluate('(e)=>e.style.transform')=='translate(0px, 0px)'
+ box=page.locator('#zoomStick').bounding_box();cx=box['x']+box['width']/2;cy=box['y']+box['height']/2
+ page.mouse.move(cx,cy);page.mouse.down();page.mouse.move(cx,cy-45);page.wait_for_timeout(120)
+ assert any(c['z']>0 for c in vectors(page.evaluate('testCalls'))),'Zoom up moves in'
+ page.mouse.move(cx,cy+45);page.wait_for_timeout(120)
+ assert any(c['z']<0 for c in vectors(page.evaluate('testCalls'))),'Zoom down moves out'
+ page.mouse.up();page.wait_for_timeout(130)
+ assert vectors(page.evaluate('testCalls'))[-1]['z']==0,'Zoom spring return sends stop'
+ # Two real touch contacts: pan and zoom remain independent on release.
+ cdp=page.context.new_cdp_session(page)
+ pb=page.locator('#panStick').bounding_box();zb=page.locator('#zoomStick').bounding_box()
+ pan={'x':pb['x']+pb['width']/2,'y':pb['y']+pb['height']/2,'id':1}
+ zoom={'x':zb['x']+zb['width']/2,'y':zb['y']+zb['height']/2,'id':2}
+ cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[pan,zoom]})
+ pan['x']+=40;pan['y']-=30;zoom['y']-=40
+ cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[pan,zoom]});page.wait_for_timeout(160)
+ assert any(c['x']>0 and c['y']>0 and c['z']>0 for c in vectors(page.evaluate('testCalls'))),'Simultaneous multitouch pan/tilt + zoom'
+ cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[pan]});page.wait_for_timeout(140)
+ assert vectors(page.evaluate('testCalls'))[-1]['x']==0 and vectors(page.evaluate('testCalls'))[-1]['z']>0,'Releasing pan preserves zoom'
+ cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});page.wait_for_timeout(140)
+ assert vectors(page.evaluate('testCalls'))[-1]=={'x':0,'y':0,'z':0},'All touches released -> neutral'
+ page.locator('#tracking').click();page.wait_for_timeout(200);assert page.locator('#tracking').get_attribute('aria-pressed')=='true'
+ page.locator('#tracking').click();page.wait_for_timeout(200);assert page.locator('#tracking').get_attribute('aria-pressed')=='false'
+ # Screenshot uses a labeled test background; no camera/video is connected in browser QA.
+ page.evaluate("toast('')")
+ page.add_style_tag(content="body{background:radial-gradient(ellipse at 65% 32%,#45564c 0%,#293d37 34%,#1a292c 70%,#101a22 100%)} body:before{content:'PRÉVIA DA INTERFACE · SEM CÂMERA CONECTADA';position:fixed;top:47%;left:50%;transform:translateX(-50%);font:10px system-ui;letter-spacing:2px;color:#aebdb3aa;white-space:nowrap}")
+ page.screenshot(path=str(root/'build/preview.png'))
+ for width,height in [(667,1067),(360,740),(844,390)]:
+  page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(50)
+  for selector in ['#panStick','#zoomStick','#tracking']:
+   b=page.locator(selector).bounding_box();assert b['x']>=0 and b['y']>=0 and b['x']+b['width']<=width+1 and b['y']+b['height']<=height+1,(width,height,selector,b)
+ page.set_viewport_size({'width':1067,'height':667});page.locator('#openSettings').click();page.wait_for_timeout(100)
+ assert page.locator('#settingsSheet').is_visible()
+ assert page.locator('#panStick').get_attribute('aria-disabled')=='true'
+ page.locator('#mode').select_option('onvif');assert page.locator('#endpoint').is_visible();assert page.locator('#port').input_value()=='80'
+ page.locator('#password').fill('test-password');page.locator('#settingsForm button[type=submit]').click();page.wait_for_timeout(300)
+ assert page.locator('#settingsSheet').is_hidden();assert page.locator('#password').input_value()==''
+ page.evaluate("ptzVideo('error','Sem vídeo de teste')");assert page.locator('#videoHint').is_visible();assert page.locator('#reconnect').inner_text()=='Reconectar preview'
+ assert not errors,errors
+ browser.close()
+ print('PASS UI: transparent preview layer, diagonal joystick, zoom in/out + spring return, real multitouch independent release, tracking toggle, responsive layouts, settings, playback error/reconnect, no JS errors')
+
+

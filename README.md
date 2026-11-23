@@ -4,16 +4,20 @@ Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis v
 
 ## Android — Lenovo Tab P11
 
-A versão Android controla as câmeras diretamente pela rede Wi-Fi, sem depender de computador ou OBS. Requer Android 8.0 ou superior.
+A versão Android 1.1.0 mostra o preview RTSP em tela cheia, com controles translúcidos por cima da imagem, e controla a câmera diretamente pelo Wi-Fi. Requer Android 8.0 ou superior.
 
-- [Baixar APK Android 1.0.0](android/apk/PTZ-Vision-Android.apk?raw=true).
+- [Baixar APK Android 1.1.0](android/apk/PTZ-Vision-Android.apk?raw=true).
 - [Instruções, recursos e limitações](android/LEIA-ME.txt).
-- [Código-fonte Android](android/) e [testes de protocolos](android/tests/NetworkTests.java).
+- [Código-fonte Android](android/), [testes de protocolos](android/tests/NetworkTests.java) e [testes da interface](android/tests/test_ui.py).
 - [SHA-256 do APK](android/apk/SHA256SUMS).
 
-Instale o APK no tablet, conecte-o à mesma rede da câmera e informe o protocolo, IP e porta em **Configurações**. Compatível com VISCA TCP, VISCA UDP simples, VISCA over IP Sony e ONVIF Media1/Profile S. Foco e rastreamento Runpu dependem da câmera. Esta versão oferece controle PTZ e consulta de URL RTSP; não inclui reprodução de vídeo, USB UVC ou portas seriais do Windows.
+O joystick à esquerda controla pan/tilt, com diagonais e velocidade proporcional ao deslocamento. O controle vertical à direita aproxima/afasta o zoom e volta ao centro ao soltar. Os dois controles funcionam simultaneamente por multitouch. O botão central **TRACKING** ativa/desativa o rastreamento nativo Runpu quando oferecido pela câmera. Presets, foco e configurações ficam nos botões superiores.
 
-O APK foi compilado e assinado, com assinatura/alinhamento verificados. Os testes de rede com câmeras simuladas e os testes de interface em retrato/paisagem passaram. A validação física no Lenovo Tab P11 e com a câmera do usuário ainda está pendente.
+Instale o APK no tablet, conecte-o à mesma rede da câmera e informe protocolo, IP, porta de controle e URL RTSP em **Configurações**. A URL do vídeo deve usar o mesmo IP da câmera, sem credenciais no endereço; use os campos de usuário e senha. Em ONVIF, deixe a URL vazia para consulta automática. Comece com um stream H.264 compatível. O preview usa o player nativo do Android, preserva a proporção do vídeo e permanece sem áudio.
+
+Compatível com VISCA TCP, VISCA UDP simples, VISCA over IP Sony e ONVIF Media1/Profile S. Não inclui NDI, USB UVC ou portas seriais do Windows. A versão 1.1.0 tem a mesma assinatura e identificador do APK 1.0.0 e pode ser instalada como atualização.
+
+O APK foi compilado e assinado, com assinatura/alinhamento verificados. Passaram os testes de rede com câmeras simuladas, conversão do joystick, diagonais, zoom com retorno ao centro, multitouch independente, tracking liga/desliga e layouts em retrato/paisagem. A reprodução RTSP real e a validação física no Lenovo Tab P11 e na câmera do usuário ainda estão pendentes; codec e latência dependem da câmera e da rede.
 
 Para recompilar, use `android/build.py` com JDK 17, Python 3, Android SDK plataforma 35/build-tools 35.0.0 e as variáveis de assinatura descritas nas instruções. As chaves privadas de assinatura e suas senhas ficam fora deste repositório.
 
