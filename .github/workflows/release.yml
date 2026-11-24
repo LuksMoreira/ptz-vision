@@ -3,6 +3,8 @@ name: Pacotes Windows
 on:
   push:
     tags: ['v*']
+    branches: ['main']
+    paths: ['package.json']
 
 permissions:
   contents: write
@@ -15,15 +17,23 @@ jobs:
       - name: Instalar dependências de produção
         run: npm ci --omit=dev --ignore-scripts
       - name: Validar controles e preview
-        run: node --test tests/joystick.test.cjs tests/live.test.cjs
+        run: node --test tests/joystick.test.cjs tests/live.test.cjs tests/remote.test.cjs
       - name: Compilar ponte USB e serial
         run: ./scripts/compilar-usb.cmd
       - name: Preparar Inno Setup
         shell: pwsh
         run: ./scripts/preparar-inno.ps1 -Destination "$env:RUNNER_TEMP/ptz-inno"
+      - name: Definir versão da release
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versão inválida.' }
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version" }
+          if ($tag -ne "v$version") { throw 'Tag diferente da versão do pacote.' }
+          "PTZ_RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Empacotar
         shell: pwsh
-        run: ./scripts/empacotar.ps1 -InnoCompiler "$env:RUNNER_TEMP/ptz-inno/ISCC.exe" -SetupVersion ($env:GITHUB_REF_NAME.TrimStart('v'))
+        run: ./scripts/empacotar.ps1 -InnoCompiler "$env:RUNNER_TEMP/ptz-inno/ISCC.exe" -SetupVersion ($env:PTZ_RELEASE_TAG.TrimStart('v'))
       - name: Preparar Android, fontes e hashes
         shell: pwsh
         run: |
@@ -43,13 +53,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = (Get-ChildItem -Path dist -File | Where-Object { $_.Extension -in '.exe','.zip','.apk' -or $_.Name -eq 'SHA256SUMS' }).FullName
-          $notes = "Desktop com aba Live e controles touchscreen; dock OBS Web sem vínculo binário com OBS/Qt. O pacote OBS nativo é legado e exige a versão de OBS indicada no README."
-          $existing = @(gh release view $env:GITHUB_REF_NAME --json assets --jq '.assets[].name' 2>$null)
+          $notes = "Android 1.4.0: modo Conectar ao computador para controlar câmeras USB, USB–serial e IP pelo PTZ Vision do PC/OBS, com autenticação por chave, comandos assinados e parada por watchdog. Ative Controle pelo celular nas configurações do PC e informe IP, porta e chave no Android. O vídeo USB permanece no OBS. Temas, controles diretos, presets, foco e tracking preservados conforme suporte da câmera. Testes automatizados de controle, autenticação, rejeição de replay, persistência protegida e perda de comunicação aprovados. Validação em câmera e tablet físicos ainda pendente. Dock OBS Web independente de OBS/Qt; pacote OBS nativo legado."
+          $existing = @(gh release view $env:PTZ_RELEASE_TAG --json assets --jq '.assets[].name' 2>$null)
           if ($LASTEXITCODE -ne 0) {
-            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "PTZ Vision $env:GITHUB_REF_NAME" --notes $notes
+            gh release create $env:PTZ_RELEASE_TAG @assets --target $env:GITHUB_SHA --title "PTZ Vision $env:PTZ_RELEASE_TAG" --notes $notes
           } else {
             # Preserve already verified packages uploaded manually for this release.
             $missing = @($assets | Where-Object { $existing -notcontains [IO.Path]::GetFileName($_) })
-            if ($missing.Count) { gh release upload $env:GITHUB_REF_NAME @missing }
+            if ($missing.Count) { gh release upload $env:PTZ_RELEASE_TAG @missing }
           }
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar os pacotes no GitHub Releases.' }

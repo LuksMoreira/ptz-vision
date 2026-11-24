@@ -361,6 +361,19 @@ section{background:var(--surface);border-color:var(--border);box-shadow:5px 7px 
       <button type="submit">Salvar conexão</button>
     </form>
     <p id="settingsMessage" role="status"></p>
+    <div id="remotePanel" style="margin-top:28px;padding-top:22px;border-top:1px solid var(--border)">
+      <h2>Controle pelo celular</h2>
+      <p>O celular controla a câmera conectada a este computador, inclusive USB e serial. Use a mesma rede Wi-Fi ou rede local.</p>
+      <p id="remoteState" role="status">Acesso desativado.</p>
+      <div class="modes" style="margin:14px 0"><button type="button" id="remoteToggle">Ativar acesso pelo celular</button><button type="button" id="remoteRotate" hidden>Trocar chave</button></div>
+      <div id="remoteInstructions" hidden>
+        <label>IP deste computador<input id="remoteAddresses" readonly autocomplete="off"></label>
+        <label>Porta<input id="remotePort" readonly></label>
+        <label>Chave de conexão<input id="remoteKey" readonly autocomplete="off" style="font-family:monospace;font-size:12px;user-select:text"></label>
+        <p>No Android, abra Configurações → Conectar ao computador. Informe este IP, porta e chave. Cada comando é autenticado; a chave não é enviada pela rede.</p>
+        <p>Se o Windows bloquear a conexão, permita o PTZ Vision (node.exe desta instalação) somente na rede privada. O vídeo USB permanece no OBS.</p>
+      </div>
+    </div>
     <div class="video-help">
       <div class="obs-video-help">
         <h2>Vídeo no OBS</h2>
@@ -919,4 +932,12 @@ buttons.forEach(b=>b.addEventListener('click',()=>{theme=theme==='dark'?'light':
 // transitions.dev panel reveal: decoration never changes PTZ timing or pointer capture.
 document.querySelectorAll('.live-config-card,.sheet .panel').forEach(panel=>{panel.classList.add('t-panel-slide');const host=panel.closest('.live-config,.sheet');const paint=()=>panel.dataset.open=String(!host.hidden);new MutationObserver(paint).observe(host,{attributes:true,attributeFilter:['hidden']});paint();});
 })();
+</script>
+
+<script>
+(()=>{let enabled=false,busy=false;const $=s=>document.querySelector(s);async function show(action){if(busy)return;busy=true;$('#remoteToggle').disabled=true;$('#remoteRotate').disabled=true;
+try{const r=await fetch('/remote'+(action?'?'+action:''),{method:action?'POST':'GET'});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível abrir o acesso pelo celular.');enabled=d.enabled===true;
+$('#remoteState').textContent=d.error||(enabled?'Acesso ativo na rede local.':'Acesso desativado.');$('#remoteInstructions').hidden=!enabled;$('#remoteRotate').hidden=!enabled;$('#remoteToggle').textContent=enabled?'Desativar acesso pelo celular':'Ativar acesso pelo celular';$('#remoteAddresses').value=(d.addresses||[]).join(' ou ')||'Conecte este PC à rede local';$('#remotePort').value=d.port||8759;$('#remoteKey').value=d.key||'';
+}catch(e){$('#remoteState').textContent=e.message;}finally{busy=false;$('#remoteToggle').disabled=false;$('#remoteRotate').disabled=false;}}
+$('#remoteToggle').onclick=()=>show(enabled?'disable':'enable');$('#remoteRotate').onclick=()=>show('rotate');show();})();
 </script>

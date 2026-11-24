@@ -1,6 +1,6 @@
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.6.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.6.0).
+**Versão atual:** [PTZ Vision 1.7.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.7.0).
 
 Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
@@ -124,3 +124,15 @@ As preferências do desktop ficam no perfil local do WebView/navegador; no Andro
 ### Aparência azul e grafite
 
 Tema claro e escuro, ícone com círculo simples e controles com relevo suave. A troca de tema fica no cabeçalho do desktop, no menu do dock OBS e nas configurações do Android. O preview permanece vazio sem fonte de vídeo. Todas as opções de conexão, foco, presets, tracking e edição de joysticks continuam disponíveis. A fonte Urbanist está incorporada para funcionar sem internet; licença OFL incluída.
+
+
+## Celular controlando a câmera do computador
+
+1. No PTZ Vision do PC ou nas configurações do dock OBS Web, selecione a câmera USB, USB–serial ou IP e verifique seus eixos disponíveis.
+2. Em Configurações → Controle pelo celular, ative o acesso. A porta padrão é 8759. A interface mostra os IPs locais e uma chave de conexão.
+3. No Android 1.4.0 ou mais recente, selecione “Conectar ao computador · USB / OBS”. Informe IP, porta e chave do PC. Chave vazia mantém a salva para o mesmo PC e porta.
+4. Use pan/tilt, zoom, foco, tracking e presets conforme o suporte do driver/câmera. Os presets desse modo ficam no computador.
+
+O computador precisa permanecer ligado, com o serviço PTZ Vision aberto, na mesma rede local. O OBS usa o mesmo serviço; não exige uma versão específica de OBS nem obs-websocket. Uma câmera USB fixa sem motores PTZ não ganha movimento por software. O preview USB continua no OBS: esta conexão transporta comandos, sem transmitir a saída de vídeo do OBS ao celular.
+
+Se a rede bloquear o acesso, permita o executável node.exe da instalação do PTZ Vision na rede privada do Firewall do Windows e confira se o Wi-Fi isola os dispositivos. Não é necessário abrir portas no roteador. O modo fica desligado até ser ativado pelo usuário do PC. Desativar ou trocar a chave interrompe o movimento e revoga a chave anterior. A chave fica protegida por DPAPI no Windows e pelo Android Keystore no aplicativo; cada requisição usa HMAC-SHA256 com horário e nonce para rejeitar comandos forjados ou repetidos. Use redes privadas confiáveis: a autenticação não cifra as respostas de estado da câmera.

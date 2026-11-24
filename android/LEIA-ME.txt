@@ -1,4 +1,4 @@
-PTZ VISION ANDROID 1.2.0 — LENOVO TAB P11
+PTZ VISION ANDROID 1.4.0 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.
@@ -76,3 +76,15 @@ AJUSTAR JOYSTICKS (1.2.0)
 Toque no botão ✥ na barra superior. Arraste os controles, ou selecione Pan/tilt ou Zoom e ajuste Tamanho (70–150%), Horizontal e Vertical. Salvar layout mantém os ajustes no aparelho; Cancelar descarta e Padrão restaura na edição. Retrato e paisagem são salvos separadamente. O botão Voltar cancela o editor. Durante a edição, os gestos não movem a câmera. Os controles permanecem dentro da área disponível ao girar a tela.
 
 Tema azul e grafite com modos claro e escuro nas configurações. Todas as funções anteriores permanecem disponíveis. Fonte Urbanist incorporada sob licença OFL (assets/urbanist-OFL.txt).
+
+
+## Celular controlando a câmera do computador
+
+1. No PTZ Vision do PC ou nas configurações do dock OBS Web, selecione a câmera USB, USB–serial ou IP e verifique seus eixos disponíveis.
+2. Em Configurações → Controle pelo celular, ative o acesso. A porta padrão é 8759. A interface mostra os IPs locais e uma chave de conexão.
+3. No Android 1.4.0 ou mais recente, selecione “Conectar ao computador · USB / OBS”. Informe IP, porta e chave do PC. Chave vazia mantém a salva para o mesmo PC e porta.
+4. Use pan/tilt, zoom, foco, tracking e presets conforme o suporte do driver/câmera. Os presets desse modo ficam no computador.
+
+O computador precisa permanecer ligado, com o serviço PTZ Vision aberto, na mesma rede local. O OBS usa o mesmo serviço; não exige uma versão específica de OBS nem obs-websocket. Uma câmera USB fixa sem motores PTZ não ganha movimento por software. O preview USB continua no OBS: esta conexão transporta comandos, sem transmitir a saída de vídeo do OBS ao celular.
+
+Se a rede bloquear o acesso, permita o executável node.exe da instalação do PTZ Vision na rede privada do Firewall do Windows e confira se o Wi-Fi isola os dispositivos. Não é necessário abrir portas no roteador. O modo fica desligado até ser ativado pelo usuário do PC. Desativar ou trocar a chave interrompe o movimento e revoga a chave anterior. A chave fica protegida por DPAPI no Windows e pelo Android Keystore no aplicativo; cada requisição usa HMAC-SHA256 com horário e nonce para rejeitar comandos forjados ou repetidos. Use redes privadas confiáveis: a autenticação não cifra as respostas de estado da câmera.

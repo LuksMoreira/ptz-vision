@@ -34,6 +34,10 @@ const address = '127.0.0.1';
 const port = Number(process.env.PTZ_VISION_PORT) || 8758;
 const origin = `http://${address}:${port}`;
 const panelFile = path.join(__dirname, 'painel.html');
+const {RemoteControl} = require('./remote.cjs');
+const remoteControl = new RemoteControl(settingsDir,port,Number(process.env.PTZ_REMOTE_PORT)||8759);
+const remoteReady = remoteControl.load();
+let remoteQueue=Promise.resolve();
 const trackingModes = ['Off', 'Single_Track', 'Frame_Track'];
 const directions = { left: [1,3], right: [2,3], up: [3,1], down: [3,2], stop: [3,3] };
 const lens = {
@@ -228,6 +232,21 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   }
   if (req.headers.host !== `${address}:${port}`) return json(403, {});
+  if(req.url==='/remote'&&req.method==='GET'){
+    if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin))return json(403,{});
+    await remoteReady;return json(200,remoteControl.public());
+  }
+  if(req.method==='POST'&&req.headers.origin===origin&&/^\/remote\?(enable|disable|rotate)$/.test(req.url)){
+    try{
+      await remoteReady;
+      const action=req.url.split('?')[1];
+      const result=remoteQueue.then(async()=>{
+        if(action==='disable'||action==='rotate')await serialize(stopAll).catch(()=>{});
+        return remoteControl.configure(action==='rotate'?remoteControl.enabled:action==='enable',action==='rotate');
+      });
+      remoteQueue=result.catch(()=>{});return json(200,await result);
+    }catch{return json(502,{error:'Não foi possível ativar o acesso. Confira se a porta 8759 está livre.'});}
+  }
   if (req.method === 'GET' && req.url === '/health') {
     res.writeHead(204, { 'X-PTZ-Vision': '1', 'Cache-Control': 'no-store' });
     return res.end();

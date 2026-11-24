@@ -17,3 +17,5 @@ ptz-vision-assinatura/
 __pycache__/
 ffmpeg.exe
 preview.json
+
+remote.json

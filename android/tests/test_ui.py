@@ -87,6 +87,19 @@ with sync_playwright() as p:
  page.locator('#openSettings').click();page.wait_for_timeout(300)
  page.locator('.theme-toggle').click()
  assert page.locator('html').get_attribute('data-theme')=='dark'
+ page.locator('#settingsSheet [data-close]').click();page.wait_for_timeout(200)
+ page.locator('#openSettings').click();page.wait_for_timeout(300)
+ page.locator('#mode').select_option('pc')
+ assert page.locator('#port').input_value()=='8759'
+ assert page.locator('#pcHelp').is_visible()
+ assert page.locator('#streamUrl').is_disabled() and page.locator('#streamUrl').is_hidden()
+ assert page.locator('#password').is_visible() and page.locator('#password').is_enabled()
+ page.locator('#host').fill('192.168.1.20');page.locator('#password').fill('0'*64)
+ page.screenshot(path=str(root.parent/'PTZ-Vision-Android-conectar-PC.png'))
+ page.locator('#settingsForm button[type=submit]').click();page.wait_for_timeout(400)
+ assert page.locator('#settingsSheet').is_hidden()
+ assert page.evaluate("connection.mode==='pc'")
+ assert 'computador' in page.locator('#videoMessage').inner_text()
  assert not errors,errors
  browser.close()
  print('PASS UI: transparent preview layer, diagonal joystick, zoom in/out + spring return, real multitouch independent release, tracking toggle, responsive layouts, settings, playback error/reconnect, no JS errors')

@@ -130,8 +130,8 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
 <div class="sheet" id="settingsSheet" hidden>
  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="panel-head"><h2 id="settingsTitle">Câmera e preview</h2><button data-close aria-label="Fechar configurações">×</button></div>
-  <button type="button" class="theme-toggle" aria-pressed="false">Tema claro</button><form id="settingsForm">
-   <div class="field"><label for="mode">Protocolo PTZ</label><select id="mode" name="mode"><option value="visca-tcp">VISCA TCP</option><option value="visca-udp">VISCA UDP</option><option value="visca-sony">VISCA over IP · Sony</option><option value="onvif">ONVIF</option></select></div>
+  <button type="button" class="theme-toggle" aria-pressed="false">Tema claro</button><form id="settingsForm"><p id="pcHelp" class="help full" hidden>Ative “Controle pelo celular” nas configurações do PTZ Vision do computador. Informe o IP, a porta e a chave exibidos lá. O PC deve estar ligado na mesma rede. Neste modo, o vídeo USB permanece no OBS; o celular envia os comandos de controle.</p>
+   <div class="field"><label for="mode">Protocolo PTZ</label><select id="mode" name="mode"><option value="pc">Conectar ao computador · USB / OBS</option><option value="visca-tcp">VISCA TCP</option><option value="visca-udp">VISCA UDP</option><option value="visca-sony">VISCA over IP · Sony</option><option value="onvif">ONVIF</option></select></div>
    <div class="field"><label for="host">IP da câmera</label><input id="host" name="host" placeholder="192.168.1.100" inputmode="decimal" maxlength="15" required autocomplete="off"></div>
    <div class="field"><label for="port">Porta de controle</label><input id="port" name="port" type="number" min="1" max="65535" required></div>
    <div class="field" data-mode="visca-sony" hidden><label for="localPort">Porta UDP local · 0 automática</label><input id="localPort" name="localPort" type="number" min="0" max="65535" value="0"></div>
@@ -234,7 +234,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  function setConnection(data){connection=data.connection;cameraKey=data.id;$('#cameraStatus').textContent=connection.host;}
  async function refresh(){
   if(refreshing||busy||trackingBusy||activeMotion()||sending||focusHeld||document.hidden)return;refreshing=true;
-  try{const data=await request('/status');if(busy)return;setConnection(data);axes=data.axes;focus=data.focus;tracking=data.tracking??null;presetSupport=data.presetSupport;motionEnabled=data.ptz;$('#connection').dataset.online=String(data.ptz);$('#cameraStatus').textContent=(data.ptz?'':'PTZ indisponível · ')+connection.host;$('#connection').title=data.failure||'';updateControls();}
+  try{const data=await request('/status');if(busy)return;setConnection(data);axes=data.axes;focus=data.focus;tracking=data.tracking??null;presetSupport=data.presetSupport;motionEnabled=data.ptz;$('#connection').dataset.online=String(data.ptz);$('#cameraStatus').textContent=(connection.mode==='pc'?'PC · ':'')+(data.ptz?'':'PTZ indisponível · ')+connection.host;$('#connection').title=data.failure||'';updateControls();}
   catch(error){motionEnabled=false;updateControls();$('#connection').dataset.online='false';$('#cameraStatus').textContent='Controle desconectado';}finally{refreshing=false;}
  }
  setInterval(refresh,4000);
@@ -248,14 +248,14 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
   $('#videoHint').hidden=state==='live';$('#videoTitle').textContent=state==='error'?'Não foi possível abrir o preview':state==='loading'?'Conectando à câmera…':'Sua câmera em tela cheia';
   $('#videoMessage').textContent=message;$('#reconnect').textContent=state==='error'?'Reconectar preview':'Conectar preview';$('#reconnect').disabled=state==='loading';
  };
- $('#reconnect').onclick=()=>{stopAll();if(!connection?.streamUrl&&connection?.mode!=='onvif')openSheet('settingsSheet',$('#openSettings'));else PtzAndroid.previewStart();};
- const settings=$('#settingsForm'),ports={'visca-tcp':5678,'visca-udp':1259,'visca-sony':52381,onvif:80};
- function modeFields(){for(const group of $$('[data-mode]')){group.hidden=group.dataset.mode!==$('#mode').value;group.querySelectorAll('input').forEach(el=>el.disabled=group.hidden);}}
+ $('#reconnect').onclick=()=>{if(connection?.mode==='pc'){toast('Controle pelo computador: o vídeo USB permanece no OBS.');return;}stopAll();if(!connection?.streamUrl&&connection?.mode!=='onvif')openSheet('settingsSheet',$('#openSettings'));else PtzAndroid.previewStart();};
+ const settings=$('#settingsForm'),ports={'visca-tcp':5678,'visca-udp':1259,'visca-sony':52381,onvif:80,pc:8759};
+ function modeFields(){const pc=$('#mode').value==='pc';for(const group of $$('[data-mode]')){group.hidden=group.dataset.mode!==$('#mode').value;group.querySelectorAll('input').forEach(el=>el.disabled=group.hidden);}for(const input of settings.querySelectorAll('[name]')){if(['mode','host','port','password'].includes(input.name))continue;const group=input.closest('[data-mode]');input.disabled=pc||!!group?.hidden;const field=input.closest('.field')||input.closest('label.toggle');if(field&&!group)field.hidden=pc;}$('#pcHelp').hidden=!pc;settings.querySelector('label[for=host]').textContent=pc?'IP do computador':'IP da câmera';settings.querySelector('label[for=port]').textContent=pc?'Porta de acesso do computador':'Porta de controle';settings.querySelector('label[for=password]').textContent=pc?'Chave de conexão · vazio mantém a salva':'Senha da câmera';$('#password').placeholder=pc?'Cole a chave exibida no PC':'';settings.querySelector('button[type=submit]').textContent=pc?'Conectar ao computador':'Salvar e abrir preview';for(const p of settings.querySelectorAll('p.help:not(#pcHelp)'))p.hidden=pc;}
  $('#mode').onchange=()=>{$('#port').value=ports[$('#mode').value];modeFields();};
  function fillSettings(){if(!connection)return;for(const input of settings.querySelectorAll('[name]')){if(input.type==='checkbox')input.checked=connection[input.name]===true;else if(input.name!=='password')input.value=connection[input.name]??(input.name==='endpoint'?'/onvif/device_service':input.name==='localPort'?'0':'');}$('#password').value='';settings.elements.clearPassword.checked=false;$('#settingsMessage').textContent='';modeFields();}
  settings.onsubmit=async e=>{
   e.preventDefault();if(busy)return;busy=true;updateControls();settings.querySelector('button[type=submit]').disabled=true;$('#settingsMessage').textContent='Salvando…';
-  try{await stopAll();PtzAndroid.previewStop();const data=await request('/settings?'+new URLSearchParams(new FormData(settings)),true);setConnection(data);$('#password').value='';motionEnabled=false;axes=[false,false,false,false];tracking=null;busy=false;closeSheet();PtzAndroid.previewStart();toast('Conexão salva. Abrindo preview…');refresh();}
+  try{await stopAll();PtzAndroid.previewStop();const data=await request('/settings?'+new URLSearchParams(new FormData(settings)),true);setConnection(data);$('#password').value='';motionEnabled=false;axes=[false,false,false,false];tracking=null;busy=false;closeSheet();if(connection.mode==='pc'){ptzVideo('idle','Controle pelo computador. O vídeo USB permanece no OBS.');toast('Conectado ao computador.');}else{PtzAndroid.previewStart();toast('Conexão salva. Abrindo preview…');}refresh();}
   catch(error){$('#settingsMessage').textContent=error.message;}
   finally{busy=false;settings.querySelector('button[type=submit]').disabled=false;updateControls();}
  };
@@ -271,7 +271,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  window.ptzControlLayout=window.createControlLayout({stage:$('.hud'),targets:{pan:$('.pan-zone'),zoom:$('.zoom-zone')},release:stopAll,topReserve:()=>120,baseSize:g=>g.w<=540?138:g.h<=480?136:g.w<=700?166:Math.max(160,Math.min(212,g.w*.2)),storage:{read:()=>PtzAndroid.controlLayoutRead(),write:value=>{if(PtzAndroid.controlLayoutWrite(value)===false)throw new Error("Falha ao salvar layout.");}}});
  $('#openLayout').onclick=()=>window.ptzControlLayout.open();
  const previousBack=window.ptzBack;window.ptzBack=()=>{if(window.ptzControlLayout.editing){window.ptzControlLayout.cancel();return true;}return previousBack();};
- (async()=>{try{const data=await request('/settings');setConnection(data);if(!data.configured)openSheet('settingsSheet',$('#openSettings'));else if(connection.streamUrl||connection.mode==='onvif')PtzAndroid.previewStart();await refresh();}catch(error){toast(error.message);}})();
+ (async()=>{try{const data=await request('/settings');setConnection(data);if(!data.configured)openSheet('settingsSheet',$('#openSettings'));else if(connection.mode==='pc')ptzVideo('idle','Controle pelo computador. O vídeo USB permanece no OBS.');else if(connection.streamUrl||connection.mode==='onvif')PtzAndroid.previewStart();await refresh();}catch(error){toast(error.message);}})();
 </script>
 </body>
 </html>

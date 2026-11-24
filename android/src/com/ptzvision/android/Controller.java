@@ -49,9 +49,11 @@ final class Controller {
         if(!prefs.edit().putString("state",encrypt(state)).commit())throw new IOException("Não foi possível salvar no tablet.");
     }
     private void driver()throws Exception{
+        if(connection.optString("mode").equals("pc")){visca=null;onvif=null;return;}
         visca=new Visca(connection.getString("host"),connection.getInt("port"),connection.getString("mode"),connection.optInt("localPort",0));
         onvif=connection.getString("mode").equals("onvif")?new Onvif((connection.optBoolean("secure")?"https":"http")+"://"+connection.getString("host")+":"+connection.getInt("port")+connection.optString("endpoint","/onvif/device_service"),connection.optString("profile",""),connection.optString("username",""),password):null;
     }
+    private JSONObject remote(String url,boolean post)throws Exception{return new JSONObject(PcLink.request(connection.getString("host"),connection.getInt("port"),password,url,post));}
     private String id(){return connection.optString("mode").equals("onvif")?"onvif:"+connection.optString("host")+":"+connection.optInt("port")+":"+connection.optString("profile"):connection.optString("host");}
     private JSONObject settings()throws Exception{return new JSONObject().put("camera",connection.getString("host")).put("id",id()).put("connection",new JSONObject(connection.toString())).put("hasPassword",!password.isEmpty()).put("configured",prefs.contains("state"));}
     private JSONObject presetList()throws Exception{
@@ -79,6 +81,7 @@ final class Controller {
         }
     }
     synchronized void stop()throws Exception{
+        if(connection.optString("mode").equals("pc")){remote("/stop",true);return;}
         Set<String> axes=new HashSet<>(moving.keySet());
         if(onvif!=null){onvif.stop();moving.clear();return;}
         Exception failure=null;
@@ -87,6 +90,7 @@ final class Controller {
     }
     synchronized void expire(){long now=System.currentTimeMillis();for(String axis:new HashSet<>(moving.keySet()))if(now-moving.get(axis)>1300){try{move(axis,"stop",1);moving.remove(axis);}catch(Exception ignored){/* Retry until stop is acknowledged. */}}}
     synchronized String previewSource()throws Exception{
+        if(connection.optString("mode").equals("pc"))throw new IOException("Controle pelo computador ativo. O vídeo da câmera USB continua no OBS; este modo transmite os comandos PTZ.");
         String source=connection.optString("streamUrl","").trim();
         if(source.isEmpty()){
             if(onvif==null)throw new IOException("Informe a URL RTSP nas configurações do vídeo.");
@@ -113,6 +117,26 @@ final class Controller {
     synchronized JSONObject handle(String url,boolean post)throws Exception{
         if(!url.startsWith("/")||url.startsWith("//")||url.length()>4096)throw new IOException("Requisição inválida.");
         Uri u=Uri.parse("https://ptzvision.local"+url);String path=u.getPath();
+        if(post&&path.equals("/settings")&&param(u,"mode").equals("pc")){
+            String host=param(u,"host"),key=param(u,"password").trim().toLowerCase(java.util.Locale.ROOT);
+            int port=integer(u,"port",1,65535);
+            if(key.isEmpty()&&connection.optString("mode").equals("pc")&&host.equals(connection.optString("host"))&&port==connection.optInt("port"))key=password;
+            if(!PcLink.privateHost(host)||!key.matches("[a-f0-9]{64}"))throw new IOException("Informe o IP local do computador e a chave de 64 caracteres exibida no PTZ Vision do PC.");
+            JSONObject state=new JSONObject(PcLink.request(host,port,key,"/settings",false));
+            JSONObject next=new JSONObject().put("mode","pc").put("host",host).put("port",port).put("runpu",state.getJSONObject("connection").optBoolean("runpu"));
+            try{stop();}catch(Exception ignored){}
+            save(next,presets,key);connection=next;password=key;moving.clear();driver();return settings();
+        }
+        if(connection.optString("mode").equals("pc")&&!(post&&path.equals("/settings"))){
+            if(!post&&path.equals("/settings"))return settings();
+            JSONObject result=remote(url,post);
+            if(path.equals("/status")){
+                result.put("remoteConnection",result.opt("connection"));
+                JSONObject merged=new JSONObject(connection.toString());merged.put("runpu",result.getJSONObject("connection").optBoolean("runpu"));
+                result.put("connection",merged).put("configured",true);
+            }
+            return result;
+        }
         if(!post){
             if(path.equals("/settings"))return settings();
             if(path.equals("/presets"))return presetList();
@@ -146,7 +170,7 @@ final class Controller {
                 next.put("endpoint",endpoint).put("profile",profile).put("secure",param(u,"secure").equals("true"));
             }
             String pw=param(u,"password");
-            if(pw.isEmpty()&&host.equals(connection.optString("host"))&&param(u,"username").equals(connection.optString("username")))pw=password;
+            if(pw.isEmpty()&&!connection.optString("mode").equals("pc")&&host.equals(connection.optString("host"))&&param(u,"username").equals(connection.optString("username")))pw=password;
             if(param(u,"clearPassword").equals("true"))pw="";
             if(!moving.isEmpty())stop();save(next,presets,pw);connection=next;password=pw;driver();return settings();
         }
