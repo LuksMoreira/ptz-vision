@@ -8,9 +8,9 @@ with sync_playwright() as p:
  page=browser.new_page(viewport={'width':1067,'height':667},device_scale_factor=1.5,has_touch=True)
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  page.add_init_script('''
- window.testCalls=[];window.testConfigured=true;window.testTracking='Off';
+ window.testCalls=[];window.testUpdatesChecks=0;window.testUpdateOpened=false;window.testConfigured=true;window.testTracking='Off';
  window.testConnection={mode:'visca-tcp',host:'192.168.1.100',port:5678,streamUrl:'rtsp://192.168.1.100:554/live',runpu:true,username:'operator'};
- window.PtzAndroid={themeRead(){return localStorage.getItem("test-theme")||"dark";},themeWrite(v){localStorage.setItem("test-theme",v);},request(id,url,post){
+ window.PtzAndroid={updatesRead(){return JSON.stringify({enabled:localStorage.getItem('test-update-enabled')==='true',current:'1.5.0',available:false,message:'Verificação automática desativada.'});},updatesSetEnabled(v){localStorage.setItem('test-update-enabled',String(v));return this.updatesRead();},updatesCheck(){testUpdatesChecks++;setTimeout(()=>ptzUpdatesState({...JSON.parse(this.updatesRead()),available:true,latest:'99.0.0',url:'https://github.com/LuksMoreira/ptz-vision/releases/tag/v99.0.0',message:'Versão disponível.'}),30);},updatesOpen(){testUpdateOpened=true;},themeRead(){return localStorage.getItem("test-theme")||"dark";},themeWrite(v){localStorage.setItem("test-theme",v);},request(id,url,post){
  testCalls.push({url,post});const u=new URL(url,'https://ptzvision.local');let data={};
  if(u.pathname==='/settings'){
  if(post){testConnection=Object.fromEntries(u.searchParams);testConnection.port=Number(testConnection.port);testConnection.runpu=testConnection.runpu==='true';testConfigured=true;}
@@ -100,6 +100,16 @@ with sync_playwright() as p:
  assert page.locator('#settingsSheet').is_hidden()
  assert page.evaluate("connection.mode==='pc'")
  assert 'computador' in page.locator('#videoMessage').inner_text()
+ page.locator('#openSettings').click();page.wait_for_timeout(200)
+ assert not page.locator('#updatesEnabled').is_checked();assert page.evaluate('testUpdatesChecks')==0
+ page.locator('#updatesEnabled').check();page.locator('#updateNotice').wait_for(state='visible')
+ assert page.evaluate('testUpdatesChecks')==1
+ page.locator('#updateNoticeLink').click();assert page.evaluate('testUpdateOpened')
+ page.locator('#updateDismiss').click();assert page.locator('#updateNotice').is_hidden()
+ page.reload();page.locator('#updateNotice').wait_for(state='visible');assert page.evaluate('testUpdatesChecks')==1
+ page.locator('#updateDismiss').click();page.locator('#openSettings').click();page.wait_for_timeout(200)
+ page.locator('#updatesEnabled').uncheck();page.reload();page.wait_for_timeout(200)
+ assert page.evaluate('testUpdatesChecks')==0
  assert not errors,errors
  browser.close()
  print('PASS UI: transparent preview layer, diagonal joystick, zoom in/out + spring return, real multitouch independent release, tracking toggle, responsive layouts, settings, playback error/reconnect, no JS errors')

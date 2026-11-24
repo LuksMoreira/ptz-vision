@@ -1,6 +1,6 @@
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.7.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.7.0).
+**Versão atual:** [PTZ Vision 1.8.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.8.0).
 
 Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
@@ -136,3 +136,6 @@ Tema claro e escuro, ícone com círculo simples e controles com relevo suave. A
 O computador precisa permanecer ligado, com o serviço PTZ Vision aberto, na mesma rede local. O OBS usa o mesmo serviço; não exige uma versão específica de OBS nem obs-websocket. Uma câmera USB fixa sem motores PTZ não ganha movimento por software. O preview USB continua no OBS: esta conexão transporta comandos, sem transmitir a saída de vídeo do OBS ao celular.
 
 Se a rede bloquear o acesso, permita o executável node.exe da instalação do PTZ Vision na rede privada do Firewall do Windows e confira se o Wi-Fi isola os dispositivos. Não é necessário abrir portas no roteador. O modo fica desligado até ser ativado pelo usuário do PC. Desativar ou trocar a chave interrompe o movimento e revoga a chave anterior. A chave fica protegida por DPAPI no Windows e pelo Android Keystore no aplicativo; cada requisição usa HMAC-SHA256 com horário e nonce para rejeitar comandos forjados ou repetidos. Use redes privadas confiáveis: a autenticação não cifra as respostas de estado da câmera.
+
+
+Atualizações: a opção “Verificar atualizações ao iniciar” fica em Configurações e começa desativada, preparada para quando o repositório GitHub estiver público. “Verificar agora” consulta manualmente a release estável. Desktop e OBS comparam a versão Windows; Android usa sua própria versão, informada nos metadados da release. Rede indisponível, repositório privado e limites da API não interrompem controles ou preview. Nenhum download ou instalação ocorre sem ação do usuário.

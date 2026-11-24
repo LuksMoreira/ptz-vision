@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("PTZ Vision")]
 [assembly: AssemblyDescription("Controle de câmeras PTZ para Windows")]
 [assembly: AssemblyProduct("PTZ Vision")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
 
 internal static class Program
 {

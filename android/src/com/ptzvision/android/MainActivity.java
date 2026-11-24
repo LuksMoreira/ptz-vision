@@ -24,6 +24,9 @@ public final class MainActivity extends Activity {
     private boolean previewWanted;
     private int videoWidth,videoHeight;
     private Controller controller;
+    private UpdateChecker updateChecker;
+    private final ExecutorService updateWorker=Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean updateQueued=new java.util.concurrent.atomic.AtomicBoolean();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService watchdog=Executors.newSingleThreadScheduledExecutor();
@@ -44,6 +47,7 @@ public final class MainActivity extends Activity {
             public boolean onSurfaceTextureDestroyed(SurfaceTexture t){releasePlayer();if(surface!=null){surface.release();surface=null;}return true;}
             public void onSurfaceTextureUpdated(SurfaceTexture t){}
         });
+        try{updateChecker=new UpdateChecker(this);}catch(Exception ignored){}
         web=new WebView(this);web.setBackgroundColor(Color.TRANSPARENT);
         web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(false);
         web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
@@ -69,6 +73,13 @@ public final class MainActivity extends Activity {
         watchdog.scheduleWithFixedDelay(()->controller.expire(),200,200,TimeUnit.MILLISECONDS);
     }
     public final class Bridge {
+        @JavascriptInterface public String updatesRead(){return updateChecker==null?"{}":updateChecker.read().toString();}
+        @JavascriptInterface public String updatesSetEnabled(boolean enabled){try{return updateChecker.configure(enabled).toString();}catch(Exception e){return "{\"message\":\"Não foi possível salvar a preferência.\"}";}}
+        @JavascriptInterface public void updatesCheck(){
+            if(updateChecker==null||updateWorker.isShutdown()||!updateQueued.compareAndSet(false,true))return;
+            updateWorker.execute(()->{JSONObject result=updateChecker.check();updateQueued.set(false);runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.ptzUpdatesState&&window.ptzUpdatesState("+result.toString()+")",null);});});
+        }
+        @JavascriptInterface public void updatesOpen(){if(updateChecker==null)return;String url=updateChecker.releaseUrl();if(!url.isEmpty())runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void request(String id,String url,boolean post){
             if(id.length()>20||!id.matches("[0-9]+"))return;
             int epoch=generation.get();
@@ -137,5 +148,5 @@ public final class MainActivity extends Activity {
         if(controller!=null)worker.execute(()->{try{controller.stop();}catch(Exception ignored){}});super.onPause();
     }
     @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.ptzBack?window.ptzBack():false",result->{if(!"true".equals(result))finish();});else super.onBackPressed();}
-    @Override protected void onDestroy(){active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();watchdog.shutdown();worker.shutdown();releasePlayer();if(surface!=null){surface.release();surface=null;}if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();watchdog.shutdown();worker.shutdown();updateWorker.shutdownNow();releasePlayer();if(surface!=null){surface.release();surface=null;}if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
 }

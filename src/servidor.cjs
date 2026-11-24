@@ -37,6 +37,9 @@ const panelFile = path.join(__dirname, 'painel.html');
 const {RemoteControl} = require('./remote.cjs');
 const remoteControl = new RemoteControl(settingsDir,port,Number(process.env.PTZ_REMOTE_PORT)||8759);
 const remoteReady = remoteControl.load();
+const {Updates}=require('./updates.cjs');
+const updates=new Updates(settingsDir,require('./version.json').windows);
+const updatesReady=updates.load();
 let remoteQueue=Promise.resolve();
 const trackingModes = ['Off', 'Single_Track', 'Frame_Track'];
 const directions = { left: [1,3], right: [2,3], up: [3,1], down: [3,2], stop: [3,3] };
@@ -232,6 +235,14 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   }
   if (req.headers.host !== `${address}:${port}`) return json(403, {});
+  if(req.method==='GET'&&req.url==='/updates'){
+    if(req.headers['sec-fetch-site']==='cross-site')return json(403,{});
+    await updatesReady;return json(200,updates.public());
+  }
+  if(req.method==='POST'&&req.headers.origin===origin&&/^\/updates\?(check|enable|disable)$/.test(req.url)){
+    try{await updatesReady;const action=req.url.split('?')[1];return json(200,action==='check'?await updates.check():await updates.configure(action==='enable'));}
+    catch{return json(502,{error:'Não foi possível salvar a preferência de atualização.'});}
+  }
   if(req.url==='/remote'&&req.method==='GET'){
     if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin))return json(403,{});
     await remoteReady;return json(200,remoteControl.public());
