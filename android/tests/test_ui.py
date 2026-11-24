@@ -110,6 +110,16 @@ with sync_playwright() as p:
  page.locator('#updateDismiss').click();page.locator('#openSettings').click();page.wait_for_timeout(200)
  page.locator('#updatesEnabled').uncheck();page.reload();page.wait_for_timeout(200)
  assert page.evaluate('testUpdatesChecks')==0
+ page.evaluate("motionEnabled=false;axes=[false,false,false,false];updateControls();testCalls.length=0")
+ for selector in ['#panStick','#zoomStick']:
+  stick=page.locator(selector);assert stick.get_attribute('aria-disabled')=='false'
+  box=stick.bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']/2
+  page.mouse.move(x,y);page.mouse.down();page.mouse.move(x,y-35);page.wait_for_timeout(450)
+  assert stick.locator('.knob').evaluate('(e)=>e.style.transform')!='translate(0px, 0px)'
+  page.mouse.up()
+  assert stick.locator('.knob').evaluate('(e)=>e.style.transform')=='translate(0px, 0px)'
+ assert not vectors(page.evaluate('testCalls'))
+ print('PASS offline joystick and zoom, release, no motion commands')
  assert not errors,errors
  browser.close()
  print('PASS UI: transparent preview layer, diagonal joystick, zoom in/out + spring return, real multitouch independent release, tracking toggle, responsive layouts, settings, playback error/reconnect, no JS errors')

@@ -1,4 +1,4 @@
-PTZ VISION ANDROID 1.5.0 — LENOVO TAB P11
+PTZ VISION ANDROID 1.5.1 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.

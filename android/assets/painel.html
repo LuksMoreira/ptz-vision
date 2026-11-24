@@ -169,7 +169,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  let motionVersion=0;
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function activeMotion(){return vector.x!==0||vector.y!==0||vector.z!==0;}
- function touchEnabled(kind){return !sheet&&!busy&&!trackingBusy&&motionEnabled&&(kind==='pan'?(axes[0]||axes[1]):axes[2]);}
+ function touchEnabled(kind){return !sheet&&!busy&&!trackingBusy&&(!motionEnabled||(kind==='pan'?(axes[0]||axes[1]):axes[2]));}
  function updateControls(){
   $('#panStick').setAttribute('aria-disabled',!touchEnabled('pan'));$('#zoomStick').setAttribute('aria-disabled',!touchEnabled('zoom'));
   $('#tracking').disabled=busy||trackingBusy||!!sheet||!connection?.runpu||tracking===null;
@@ -180,6 +180,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
   $('#presetForm button').disabled=!presetSupport||busy;
  }
  async function flushMotion(){
+  if(!motionEnabled){dirty=false;return;}
   if(sending||stopPromise)return;
   if(!dirty)return;dirty=false;sending=true;const version=motionVersion;
   const query=new URLSearchParams(Object.fromEntries(Object.entries(vector).map(([k,v])=>[k,v.toFixed(3)])));
@@ -225,7 +226,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  window.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(sheet)closeSheet();else stopAll();return;}
   if(sheet||e.target.matches('input,select')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-'].includes(e.key))return;
-  if(!touchEnabled(e.key.startsWith('Arrow')?'pan':'zoom'))return;e.preventDefault();keyboard.add(e.key);
+  if(!motionEnabled||!touchEnabled(e.key.startsWith('Arrow')?'pan':'zoom'))return;e.preventDefault();keyboard.add(e.key);
   vector.x=(keyboard.has('ArrowRight')?.45:0)-(keyboard.has('ArrowLeft')?.45:0);vector.y=(keyboard.has('ArrowUp')?.45:0)-(keyboard.has('ArrowDown')?.45:0);vector.z=(keyboard.has('+')||keyboard.has('=')?.4:0)-(keyboard.has('-')?.4:0);changed();
  });
  window.addEventListener('keyup',e=>{if(!keyboard.delete(e.key))return;vector.x=(keyboard.has('ArrowRight')?.45:0)-(keyboard.has('ArrowLeft')?.45:0);vector.y=(keyboard.has('ArrowUp')?.45:0)-(keyboard.has('ArrowDown')?.45:0);vector.z=(keyboard.has('+')||keyboard.has('=')?.4:0)-(keyboard.has('-')?.4:0);changed();});
@@ -238,8 +239,8 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  function setConnection(data){connection=data.connection;cameraKey=data.id;$('#cameraStatus').textContent=connection.host;}
  async function refresh(){
   if(refreshing||busy||trackingBusy||activeMotion()||sending||focusHeld||document.hidden)return;refreshing=true;
-  try{const data=await request('/status');if(busy)return;setConnection(data);axes=data.axes;focus=data.focus;tracking=data.tracking??null;presetSupport=data.presetSupport;motionEnabled=data.ptz;$('#connection').dataset.online=String(data.ptz);$('#cameraStatus').textContent=(connection.mode==='pc'?'PC · ':'')+(data.ptz?'':'PTZ indisponível · ')+connection.host;$('#connection').title=data.failure||'';updateControls();}
-  catch(error){motionEnabled=false;updateControls();$('#connection').dataset.online='false';$('#cameraStatus').textContent='Controle desconectado';}finally{refreshing=false;}
+  try{const data=await request('/status');if(busy)return;setConnection(data);axes=data.axes;focus=data.focus;tracking=data.tracking??null;presetSupport=data.presetSupport;if(motionEnabled!==data.ptz){resetThumbs();vector.x=vector.y=vector.z=0;dirty=false;keyboard.clear();}motionEnabled=data.ptz;$('#connection').dataset.online=String(data.ptz);$('#cameraStatus').textContent=(connection.mode==='pc'?'PC · ':'')+(data.ptz?'':'PTZ indisponível · ')+connection.host;$('#connection').title=data.failure||'';updateControls();}
+  catch(error){if(motionEnabled){resetThumbs();vector.x=vector.y=vector.z=0;dirty=false;keyboard.clear();}motionEnabled=false;updateControls();$('#connection').dataset.online='false';$('#cameraStatus').textContent='Controle desconectado';}finally{refreshing=false;}
  }
  setInterval(refresh,4000);
  $('#tracking').onclick=async()=>{
