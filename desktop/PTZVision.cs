@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("PTZ Vision")]
 [assembly: AssemblyDescription("Controle de câmeras PTZ para Windows")]
 [assembly: AssemblyProduct("PTZ Vision")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 internal static class Program
 {
@@ -42,10 +42,11 @@ internal sealed class VisionWindow : Form
     public VisionWindow()
     {
         Text = "PTZ Vision";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1010, 700);
         MinimumSize = new Size(360, 440);
-        BackColor = Color.FromArgb(14, 19, 23);
+        BackColor = Color.FromArgb(23, 30, 43);
         status = new Label {
             Text = "Iniciando PTZ Vision…",
             TextAlign = ContentAlignment.MiddleCenter,

@@ -74,3 +74,5 @@ Teste da interface: instale playwright em Python, execute python -m playwright i
 
 AJUSTAR JOYSTICKS (1.2.0)
 Toque no botão ✥ na barra superior. Arraste os controles, ou selecione Pan/tilt ou Zoom e ajuste Tamanho (70–150%), Horizontal e Vertical. Salvar layout mantém os ajustes no aparelho; Cancelar descarta e Padrão restaura na edição. Retrato e paisagem são salvos separadamente. O botão Voltar cancela o editor. Durante a edição, os gestos não movem a câmera. Os controles permanecem dentro da área disponível ao girar a tela.
+
+Tema azul e grafite com modos claro e escuro nas configurações. Todas as funções anteriores permanecem disponíveis. Fonte Urbanist incorporada sob licença OFL (assets/urbanist-OFL.txt).

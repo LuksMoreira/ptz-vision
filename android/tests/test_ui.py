@@ -10,7 +10,7 @@ with sync_playwright() as p:
  page.add_init_script('''
  window.testCalls=[];window.testConfigured=true;window.testTracking='Off';
  window.testConnection={mode:'visca-tcp',host:'192.168.1.100',port:5678,streamUrl:'rtsp://192.168.1.100:554/live',runpu:true,username:'operator'};
- window.PtzAndroid={request(id,url,post){
+ window.PtzAndroid={themeRead(){return localStorage.getItem("test-theme")||"dark";},themeWrite(v){localStorage.setItem("test-theme",v);},request(id,url,post){
  testCalls.push({url,post});const u=new URL(url,'https://ptzvision.local');let data={};
  if(u.pathname==='/settings'){
  if(post){testConnection=Object.fromEntries(u.searchParams);testConnection.port=Number(testConnection.port);testConnection.runpu=testConnection.runpu==='true';testConfigured=true;}
@@ -65,7 +65,7 @@ with sync_playwright() as p:
  page.locator('#tracking').click();page.wait_for_timeout(200);assert page.locator('#tracking').get_attribute('aria-pressed')=='false'
  # Screenshot uses a labeled test background; no camera/video is connected in browser QA.
  page.evaluate("toast('')")
- page.add_style_tag(content="body{background:radial-gradient(ellipse at 65% 32%,#45564c 0%,#293d37 34%,#1a292c 70%,#101a22 100%)} body:before{content:'PRÉVIA DA INTERFACE · SEM CÂMERA CONECTADA';position:fixed;top:47%;left:50%;transform:translateX(-50%);font:10px system-ui;letter-spacing:2px;color:#aebdb3aa;white-space:nowrap}")
+ page.add_style_tag(content="body{background:radial-gradient(ellipse at 65% 32%,#45564c 0%,#293d37 34%,#1a292c 70%,#101a22 100%)} body:before{content:'PRÃ‰VIA DA INTERFACE Â· SEM CÃ‚MERA CONECTADA';position:fixed;top:47%;left:50%;transform:translateX(-50%);font:10px system-ui;letter-spacing:2px;color:#aebdb3aa;white-space:nowrap}")
  page.screenshot(path=str(root/'build/preview.png'))
  for width,height in [(667,1067),(360,740),(844,390)]:
   page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(50)
@@ -77,8 +77,16 @@ with sync_playwright() as p:
  page.locator('#mode').select_option('onvif');assert page.locator('#endpoint').is_visible();assert page.locator('#port').input_value()=='80'
  page.locator('#password').fill('test-password');page.locator('#settingsForm button[type=submit]').click();page.wait_for_timeout(300)
  assert page.locator('#settingsSheet').is_hidden();assert page.locator('#password').input_value()==''
- page.evaluate("ptzVideo('error','Sem vídeo de teste')");assert page.locator('#videoHint').is_visible();assert page.locator('#reconnect').inner_text()=='Reconectar preview'
+ page.evaluate("ptzVideo('error','Sem vÃ­deo de teste')");assert page.locator('#videoHint').is_visible();assert page.locator('#reconnect').inner_text()=='Reconectar preview'
  exercise_layout(page,'#openLayout',commands=lambda:vectors(page.evaluate('testCalls')),screenshot=root/'build/layout-editor.png')
+ page.locator('#openSettings').click();page.wait_for_timeout(300)
+ page.locator('.theme-toggle').click()
+ assert page.locator('html').get_attribute('data-theme')=='light'
+ page.reload();page.wait_for_timeout(300)
+ assert page.locator('html').get_attribute('data-theme')=='light'
+ page.locator('#openSettings').click();page.wait_for_timeout(300)
+ page.locator('.theme-toggle').click()
+ assert page.locator('html').get_attribute('data-theme')=='dark'
  assert not errors,errors
  browser.close()
  print('PASS UI: transparent preview layer, diagonal joystick, zoom in/out + spring return, real multitouch independent release, tracking toggle, responsive layouts, settings, playback error/reconnect, no JS errors')

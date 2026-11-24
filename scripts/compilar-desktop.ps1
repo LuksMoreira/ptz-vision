@@ -20,6 +20,7 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $arguments = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
     "/out:$(Join-Path $OutDir 'PTZ-Vision.exe')", "/win32manifest:$(Join-Path $root 'desktop/app.manifest')",
+    "/win32icon:$(Join-Path $root 'desktop/PTZ-Vision.ico')",
     '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
     "/reference:$core", "/reference:$forms", (Join-Path $root 'desktop/PTZVision.cs')
 )

@@ -137,6 +137,21 @@ with sync_playwright() as p:
         page.keyboard.down('ArrowRight');page.wait_for_timeout(100);page.keyboard.up('ArrowRight');page.wait_for_timeout(100)
         assert len(vectors(calls))>before,name+' reconnect resumes camera commands'
         assert not errors,errors
+        # Theme survives reload, and cosmetic changes never issue camera commands.
+        before_theme=len(vectors(calls))
+        if route=='/obs': page.locator('#compactSettings').click()
+        page.locator('.theme-toggle:visible').click()
+        assert page.locator('html').get_attribute('data-theme')=='light'
+        assert len(vectors(calls))==before_theme
+        if route=='/obs': page.locator('#compactSettings').click()
+        page.screenshot(path=str(screenshots/f'PTZ-Vision-{name}-claro.png'),full_page=True)
+        page.reload();page.wait_for_timeout(200)
+        assert page.locator('html').get_attribute('data-theme')=='light'
+        if route=='/obs': page.locator('#compactSettings').click()
+        page.locator('.theme-toggle:visible').click()
+        assert page.locator('html').get_attribute('data-theme')=='dark'
+        if route=='/obs': page.locator('#compactSettings').click()
+        assert not errors,errors
         page.close()
         print('PASS',name,': diagonal, spring return, bidirectional zoom, multitouch release, keyboard, settings and responsive layout')
     browser.close()

@@ -1,6 +1,6 @@
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.5.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.5.0).
+**Versão atual:** [PTZ Vision 1.6.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.6.0).
 
 Painel local para câmeras PTZ de diferentes marcas. Os controles disponíveis variam de acordo com a câmera e o protocolo.
 
@@ -119,3 +119,8 @@ No **desktop → Live → Controles ⚙** e no **Android → botão ✥ (Ajustar
 **Cancelar** descarta a edição; **Padrão** prepara os valores originais e exige Salvar para confirmar. Escape ou Voltar no Android cancela o editor. A edição interrompe movimentos e não envia comandos PTZ ao arrastar. O botão de tracking continua central e depende do suporte da câmera. O ajuste de posição no desktop é da aba Live; a aba Controles tradicional mantém sua organização. O tamanho do bloco OBS é automático.
 
 As preferências do desktop ficam no perfil local do WebView/navegador; no Android, nas preferências privadas do app. A atualização do APK mantém a mesma assinatura e identificador. Não é necessário ter uma câmera conectada para ajustar o layout.
+
+
+### Aparência azul e grafite
+
+Tema claro e escuro, ícone com círculo simples e controles com relevo suave. A troca de tema fica no cabeçalho do desktop, no menu do dock OBS e nas configurações do Android. O preview permanece vazio sem fonte de vídeo. Todas as opções de conexão, foco, presets, tracking e edição de joysticks continuam disponíveis. A fonte Urbanist está incorporada para funcionar sem internet; licença OFL incluída.

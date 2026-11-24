@@ -35,8 +35,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         if(Build.VERSION.SDK_INT>=28){WindowManager.LayoutParams params=getWindow().getAttributes();params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;getWindow().setAttributes(params);}
-        try{controller=new Controller(this);}catch(Exception e){new AlertDialog.Builder(this).setTitle("PTZ Vision").setMessage("Não foi possível abrir as configurações: "+Controller.message(e)).setPositiveButton("Fechar",(d,w)->finish()).show();return;}
-        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);
+        try{controller=new Controller(this);}catch(Exception e){new AlertDialog.Builder(this).setTitle("PTZ Vision").setMessage("NÃ£o foi possÃ­vel abrir as configuraÃ§Ãµes: "+Controller.message(e)).setPositiveButton("Fechar",(d,w)->finish()).show();return;}
+        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(32,40,56));
         video=new TextureView(this);video.setAlpha(0);root.addView(video,new FrameLayout.LayoutParams(-1,-1));
         video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
             public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){surface=new Surface(t);if(pendingSource!=null&&active)play(pendingSource,previewGeneration.get());}
@@ -79,6 +79,8 @@ public final class MainActivity extends Activity {
                 }catch(Exception e){try{reply(id,new JSONObject().put("error",Controller.message(e)),false);}catch(Exception ignored){}}
             });
         }
+        @JavascriptInterface public String themeRead(){return getSharedPreferences("appearance",MODE_PRIVATE).getString("theme","dark");}
+        @JavascriptInterface public void themeWrite(String value){if("dark".equals(value)||"light".equals(value))getSharedPreferences("appearance",MODE_PRIVATE).edit().putString("theme",value).apply();}
         @JavascriptInterface public String controlLayoutRead(){return getSharedPreferences("control-layout",MODE_PRIVATE).getString("profiles","{}");}
         @JavascriptInterface public boolean controlLayoutWrite(String value){
             if(value==null||value.length()>8192)return false;
@@ -92,7 +94,7 @@ public final class MainActivity extends Activity {
     private void startPreview(){
         if(!active||controller==null)return;
         previewWanted=true;int epoch=previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();
-        videoEvent("loading","Conectando ao vídeo…");
+        videoEvent("loading","Conectando ao vÃ­deoâ€¦");
         worker.execute(()->{
             try{String source=controller.previewSource();runOnUiThread(()->{if(active&&previewWanted&&epoch==previewGeneration.get()){pendingSource=source;if(surface!=null)play(source,epoch);}});}
             catch(Exception e){runOnUiThread(()->{if(epoch==previewGeneration.get())videoEvent("error",Controller.message(e));});}
@@ -108,16 +110,16 @@ public final class MainActivity extends Activity {
             if(player!=p)return true;
             if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START){rendered[0]=true;video.setAlpha(1);cancelVideoTimeout();videoEvent("live","Ao vivo");}
             else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_END&&rendered[0])videoEvent("live","Ao vivo");
-            else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START)videoEvent("loading","Aguardando vídeo…");
+            else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START)videoEvent("loading","Aguardando vÃ­deoâ€¦");
             return true;
         });
-        p.setOnErrorListener((mp,what,extra)->{if(player==p){releasePlayer();videoEvent("error","Não foi possível reproduzir. Confira URL RTSP, credenciais e stream H.264 na câmera.");}return true;});
-        p.setOnCompletionListener(mp->{if(player==p){releasePlayer();videoEvent("error","O vídeo foi encerrado. Toque em Reconectar.");}});
+        p.setOnErrorListener((mp,what,extra)->{if(player==p){releasePlayer();videoEvent("error","NÃ£o foi possÃ­vel reproduzir. Confira URL RTSP, credenciais e stream H.264 na cÃ¢mera.");}return true;});
+        p.setOnCompletionListener(mp->{if(player==p){releasePlayer();videoEvent("error","O vÃ­deo foi encerrado. Toque em Reconectar.");}});
         try{
             p.setDataSource(source);p.prepareAsync();
-            videoTimeout=()->{if(player==p){releasePlayer();videoEvent("error","Sem imagem após 15 segundos. Confira a URL RTSP e a rede da câmera.");}};
+            videoTimeout=()->{if(player==p){releasePlayer();videoEvent("error","Sem imagem apÃ³s 15 segundos. Confira a URL RTSP e a rede da cÃ¢mera.");}};
             ui.postDelayed(videoTimeout,15000);
-        }catch(Exception e){releasePlayer();videoEvent("error","Não foi possível abrir o stream RTSP. Confira a configuração do vídeo.");}
+        }catch(Exception e){releasePlayer();videoEvent("error","NÃ£o foi possÃ­vel abrir o stream RTSP. Confira a configuraÃ§Ã£o do vÃ­deo.");}
     }
     private void fitVideo(){
         if(videoWidth<=0||videoHeight<=0||video.getWidth()==0||video.getHeight()==0)return;
