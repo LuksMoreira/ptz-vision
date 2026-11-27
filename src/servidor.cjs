@@ -20,6 +20,36 @@ liveReady.catch(() => {});
 const livePreview = new LivePreview();
 let connection = { mode:'visca-tcp', host:defaultCamera, port:5678, runpu:true };
 let presets = [];
+let discoveryPending;
+function discoverCameras() {
+  if (discoveryPending) return discoveryPending;
+  const { Discovery } = require('onvif');
+  const cameras = new Map();
+  const found = (data, sender) => {
+    const match = data.probeMatches?.probeMatch;
+    for (const address of String(match?.XAddrs ?? '').trim().split(/\s+/)) {
+      let url;
+      try { url = new URL(address); } catch { continue; }
+      if (!['http:','https:'].includes(url.protocol) || !net.isIPv4(url.hostname) ||
+          url.hostname !== sender.address || !/^\/[A-Za-z0-9_./-]{1,150}$/.test(url.pathname) ||
+          url.username || url.password || url.search || url.hash) continue;
+      const secure = url.protocol === 'https:';
+      cameras.set(url.href,{host:url.hostname,port:Number(url.port)||(secure?443:80),endpoint:url.pathname,secure});
+    }
+  };
+  const ignoreMalformedReply = () => {};
+  Discovery.on('device',found);
+  Discovery.on('error',ignoreMalformedReply);
+  discoveryPending = Promise.resolve().then(()=>Discovery.probe({
+    resolve:false,type:'udp4',timeout:3000,types:['dn:NetworkVideoTransmitter']
+  })).then(()=>({cameras:[...cameras.values()].sort((a,b)=>a.host.localeCompare(b.host,'en',{numeric:true})||a.port-b.port)}))
+    .finally(()=>{
+      Discovery.off('device',found);
+      Discovery.off('error',ignoreMalformedReply);
+      discoveryPending=undefined;
+    });
+  return discoveryPending;
+}
 try {
   const config = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   if (net.isIPv4(config.camera)) connection.host = config.camera;
@@ -330,6 +360,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method !== 'POST' || req.headers.origin !== origin) return json(404, {});
     const url = new URL(req.url, origin);
+    if (url.pathname === '/discover') return json(200,await discoverCameras());
     if (url.pathname === '/live/settings') {
       await liveReady;
       if (!req.headers['content-type']?.startsWith('application/json')) return json(400,{error:'Configuração de vídeo inválida.'});

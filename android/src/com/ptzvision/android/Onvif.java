@@ -10,6 +10,7 @@ public final class Onvif {
     private final String device,host,requestedProfile;
     private final CameraHttp http;
     private String media,ptz,profile;
+    private boolean movingPan,movingZoom;
     public Onvif(String device,String profile,String user,String password)throws Exception{
         this.device=device;host=new URL(device).getHost();requestedProfile=profile;http=new CameraHttp(user,password);
     }
@@ -57,10 +58,21 @@ public final class Onvif {
         String velocity=axis.equals("zoom")?"<t:Zoom x='"+(direction.equals("in")?v:-v)+"'/>":"<t:PanTilt x='"+(direction.equals("left")?-v:direction.equals("right")?v:0)+"' y='"+(direction.equals("down")?-v:direction.equals("up")?v:0)+"'/>";
         call("ContinuousMove","<p:Velocity>"+velocity+"</p:Velocity><p:Timeout>PT1.5S</p:Timeout>");
     }
-    public void stop()throws Exception{call("Stop","<p:PanTilt>true</p:PanTilt><p:Zoom>true</p:Zoom>");}
+    private void stopAxes(boolean pan,boolean zoom)throws Exception{
+        call("Stop","<p:PanTilt>"+pan+"</p:PanTilt><p:Zoom>"+zoom+"</p:Zoom>");
+        if(pan)movingPan=false;
+        if(zoom)movingZoom=false;
+    }
+    public void stop()throws Exception{stopAxes(true,true);}
     public void vector(double x,double y,double z)throws Exception{
-        if(x==0&&y==0&&z==0){stop();return;}
-        call("ContinuousMove","<p:Velocity><t:PanTilt x='"+x+"' y='"+y+"'/><t:Zoom x='"+z+"'/></p:Velocity><p:Timeout>PT1.5S</p:Timeout>");
+        boolean pan=x!=0||y!=0,zoom=z!=0;
+        if(!pan&&!zoom){stop();return;}
+        boolean stopPan=movingPan&&!pan,stopZoom=movingZoom&&!zoom;
+        if(stopPan||stopZoom)stopAxes(stopPan,stopZoom);
+        String velocity=(pan?"<t:PanTilt x='"+x+"' y='"+y+"'/>":"")+(zoom?"<t:Zoom x='"+z+"'/>":"");
+        call("ContinuousMove","<p:Velocity>"+velocity+"</p:Velocity><p:Timeout>PT1.5S</p:Timeout>");
+        movingPan=pan;
+        movingZoom=zoom;
     }
     public void recall(double[] v)throws Exception{call("AbsoluteMove","<p:Position><t:PanTilt x='"+v[0]+"' y='"+v[1]+"'/><t:Zoom x='"+v[2]+"'/></p:Position>");}
     public String stream()throws Exception{open();return text(soap(media,"http://www.onvif.org/ver10/media/wsdl","GetStreamUri","<p:StreamSetup><t:Stream>RTP-Unicast</t:Stream><t:Transport><t:Protocol>RTSP</t:Protocol></t:Transport></p:StreamSetup>"+token()),"Uri");}

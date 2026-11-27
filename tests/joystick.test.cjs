@@ -20,7 +20,7 @@ test('joystick validation, diagonals, proportional speed and neutral stop', () =
   assert.deepEqual(zoomPacket({z:0}), [1,4,7,0]);
 });
 
-test('UVC vectors use independent finite driver steps and ONVIF includes both axes', async () => {
+test('UVC vectors use finite steps and ONVIF sends and stops active axes independently', async () => {
   const vm = require('node:vm');
   const { promisify } = require('node:util');
   const steps=[], commands=[];
@@ -39,10 +39,15 @@ test('UVC vectors use independent finite driver steps and ONVIF includes both ax
   await usb.vector({x:-0.5,y:1,z:-1});await usb.vector({x:0,y:0,z:0});
   assert.deepEqual(JSON.parse(JSON.stringify(steps)),[['step','mock-usb','0','-1','9'],['step','mock-usb','1','1','18'],['step','mock-usb','2','-1','7']]);
   const ip=onvifDriver({host:'127.0.0.1',port:80,endpoint:'/onvif/device_service',profile:'profile1'});
-  await ip.vector({x:0.5,y:-0.25,z:1});await ip.vector({x:0,y:0,z:1});await ip.vector({x:0,y:0,z:0});
+  await ip.vector({x:0.5,y:-0.25,z:0});
+  await ip.vector({x:0.5,y:-0.25,z:1});
+  await ip.vector({x:0,y:0,z:1});
+  await ip.vector({x:0,y:0,z:0});
   assert.deepEqual(JSON.parse(JSON.stringify(commands)),[
+    ['move',{profileToken:'profile1',velocity:{panTilt:{x:0.5,y:-0.25}},timeout:1500}],
     ['move',{profileToken:'profile1',velocity:{panTilt:{x:0.5,y:-0.25},zoom:{x:1}},timeout:1500}],
-    ['move',{profileToken:'profile1',velocity:{panTilt:{x:0,y:0},zoom:{x:1}},timeout:1500}],
+    ['stop',{profileToken:'profile1',panTilt:true,zoom:false}],
+    ['move',{profileToken:'profile1',velocity:{zoom:{x:1}},timeout:1500}],
     ['stop',{profileToken:'profile1',panTilt:true,zoom:true}]
   ]);
 });

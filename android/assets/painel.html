@@ -136,6 +136,12 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
 <p id="updatesState" role="status">Verificação automática desativada.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="updatesCheck">Verificar agora</button><a id="updatesLink" target="_blank" rel="noopener" hidden>Ver atualização no GitHub ↗</a></div></div><button type="button" class="theme-toggle" aria-pressed="false">Tema claro</button><form id="settingsForm"><p id="pcHelp" class="help full" hidden>Ative “Controle pelo celular” nas configurações do PTZ Vision do computador. Informe o IP, a porta e a chave exibidos lá. O PC deve estar ligado na mesma rede. Neste modo, o vídeo USB permanece no OBS; o celular envia os comandos de controle.</p>
    <div class="field"><label for="mode">Protocolo PTZ</label><select id="mode" name="mode"><option value="pc">Conectar ao computador · USB / OBS</option><option value="visca-tcp">VISCA TCP</option><option value="visca-udp">VISCA UDP</option><option value="visca-sony">VISCA over IP · Sony</option><option value="onvif">ONVIF</option></select></div>
+   <div class="field full">
+    <button type="button" id="discoverCameras" class="secondary">Buscar câmeras na rede</button>
+    <label for="discoveredCameras" hidden>Câmeras encontradas</label>
+    <select id="discoveredCameras" hidden></select>
+    <small id="discoveryStatus" role="status"></small>
+   </div>
    <div class="field"><label for="host">IP da câmera</label><input id="host" name="host" placeholder="192.168.1.100" inputmode="decimal" maxlength="15" required autocomplete="off"></div>
    <div class="field"><label for="port">Porta de controle</label><input id="port" name="port" type="number" min="1" max="65535" required></div>
    <div class="field" data-mode="visca-sony" hidden><label for="localPort">Porta UDP local · 0 automática</label><input id="localPort" name="localPort" type="number" min="0" max="65535" value="0"></div>
@@ -257,6 +263,35 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  const settings=$('#settingsForm'),ports={'visca-tcp':5678,'visca-udp':1259,'visca-sony':52381,onvif:80,pc:8759};
  function modeFields(){const pc=$('#mode').value==='pc';for(const group of $$('[data-mode]')){group.hidden=group.dataset.mode!==$('#mode').value;group.querySelectorAll('input').forEach(el=>el.disabled=group.hidden);}for(const input of settings.querySelectorAll('[name]')){if(['mode','host','port','password'].includes(input.name))continue;const group=input.closest('[data-mode]');input.disabled=pc||!!group?.hidden;const field=input.closest('.field')||input.closest('label.toggle');if(field&&!group)field.hidden=pc;}$('#pcHelp').hidden=!pc;settings.querySelector('label[for=host]').textContent=pc?'IP do computador':'IP da câmera';settings.querySelector('label[for=port]').textContent=pc?'Porta de acesso do computador':'Porta de controle';settings.querySelector('label[for=password]').textContent=pc?'Chave de conexão · vazio mantém a salva':'Senha da câmera';$('#password').placeholder=pc?'Cole a chave exibida no PC':'';settings.querySelector('button[type=submit]').textContent=pc?'Conectar ao computador':'Salvar e abrir preview';for(const p of settings.querySelectorAll('p.help:not(#pcHelp)'))p.hidden=pc;}
  $('#mode').onchange=()=>{$('#port').value=ports[$('#mode').value];modeFields();};
+ const discoveryButton=$('#discoverCameras'),discoveryList=$('#discoveredCameras'),discoveryStatus=$('#discoveryStatus');
+ let discoveredCameras=[];
+ discoveryButton.onclick=async()=>{
+  discoveryButton.disabled=true;
+  discoveryList.hidden=discoveryList.labels[0].hidden=true;
+  discoveryStatus.textContent='Buscando câmeras ONVIF…';
+  try {
+   ({cameras:discoveredCameras}=await request('/discover',true));
+   discoveryList.replaceChildren(new Option('Selecione uma câmera',''),...discoveredCameras.map((camera,index)=>
+    new Option(camera.host+':'+camera.port+' · ONVIF',String(index))));
+   discoveryList.hidden=discoveryList.labels[0].hidden=!discoveredCameras.length;
+   discoveryStatus.textContent=discoveredCameras.length?'Selecione para preencher os dados de conexão.':'Nenhuma câmera ONVIF respondeu. Você pode informar o IP manualmente.';
+  }catch(error){discoveryStatus.textContent=error.message;}
+  finally{discoveryButton.disabled=false;}
+ };
+ discoveryList.onchange=()=>{
+  if(!discoveryList.value)return;
+  const camera=discoveredCameras[Number(discoveryList.value)];
+  if($('#host').value!==camera.host||$('#mode').value==='pc'){
+   for(const id of ['streamUrl','profile','username','password'])$('#'+id).value='';
+   settings.elements.clearPassword.checked=false;
+  }
+  $('#mode').value='onvif';
+  modeFields();
+  $('#host').value=camera.host;
+  $('#port').value=camera.port;
+  $('#endpoint').value=camera.endpoint;
+  settings.elements.secure.checked=camera.secure;
+ };
  function fillSettings(){if(!connection)return;for(const input of settings.querySelectorAll('[name]')){if(input.type==='checkbox')input.checked=connection[input.name]===true;else if(input.name!=='password')input.value=connection[input.name]??(input.name==='endpoint'?'/onvif/device_service':input.name==='localPort'?'0':'');}$('#password').value='';settings.elements.clearPassword.checked=false;$('#settingsMessage').textContent='';modeFields();}
  settings.onsubmit=async e=>{
   e.preventDefault();if(busy)return;busy=true;updateControls();settings.querySelector('button[type=submit]').disabled=true;$('#settingsMessage').textContent='Salvando…';

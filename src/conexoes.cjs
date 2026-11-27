@@ -160,6 +160,8 @@ function uvcDriver(connection) {
 function onvifDriver(connection) {
   let client;
   let pending;
+  let movingPan = false;
+  let movingZoom = false;
   async function open() {
     if (client) return client;
     if (pending) return pending;
@@ -196,8 +198,24 @@ function onvifDriver(connection) {
     },
     async vector({x, y, z}) {
       const ptz = (await open()).ptz;
-      if (x === 0 && y === 0 && z === 0) return ptz.stop({...profile, panTilt:true, zoom:true});
-      return ptz.continuousMove({...profile, velocity:{panTilt:{x,y}, zoom:{x:z}}, timeout:1500});
+      const panTilt = x !== 0 || y !== 0;
+      const zoom = z !== 0;
+      if (!panTilt && !zoom) {
+        await ptz.stop({...profile,panTilt:true,zoom:true});
+        movingPan = movingZoom = false;
+        return;
+      }
+      const stopPan = movingPan && !panTilt;
+      const stopZoom = movingZoom && !zoom;
+      if (stopPan || stopZoom) {
+        await ptz.stop({...profile,panTilt:stopPan,zoom:stopZoom});
+      }
+      const velocity = {};
+      if (panTilt) velocity.panTilt = {x,y};
+      if (zoom) velocity.zoom = {x:z};
+      await ptz.continuousMove({...profile,velocity,timeout:1500});
+      movingPan = panTilt;
+      movingZoom = zoom;
     },
     async capture() {
       const { position } = await (await open()).ptz.getStatus(profile);

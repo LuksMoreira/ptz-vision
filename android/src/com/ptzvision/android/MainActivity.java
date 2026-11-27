@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
     private Controller controller;
     private UpdateChecker updateChecker;
     private final ExecutorService updateWorker=Executors.newSingleThreadExecutor();
+    private final ExecutorService discoveryWorker=Executors.newSingleThreadExecutor();
     private final java.util.concurrent.atomic.AtomicBoolean updateQueued=new java.util.concurrent.atomic.AtomicBoolean();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -82,6 +83,13 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void updatesOpen(){if(updateChecker==null)return;String url=updateChecker.releaseUrl();if(!url.isEmpty())runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void request(String id,String url,boolean post){
             if(id.length()>20||!id.matches("[0-9]+"))return;
+            if (post && "/discover".equals(url)) {
+                discoveryWorker.execute(()->{
+                    try{reply(id,CameraDiscovery.scan(MainActivity.this),true);}
+                    catch(Exception e){try{reply(id,new JSONObject().put("error",Controller.message(e)),false);}catch(Exception ignored){}}
+                });
+                return;
+            }
             int epoch=generation.get();
             worker.execute(()->{
                 try{
@@ -148,5 +156,5 @@ public final class MainActivity extends Activity {
         if(controller!=null)worker.execute(()->{try{controller.stop();}catch(Exception ignored){}});super.onPause();
     }
     @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.ptzBack?window.ptzBack():false",result->{if(!"true".equals(result))finish();});else super.onBackPressed();}
-    @Override protected void onDestroy(){active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();watchdog.shutdown();worker.shutdown();updateWorker.shutdownNow();releasePlayer();if(surface!=null){surface.release();surface=null;}if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();watchdog.shutdown();worker.shutdown();updateWorker.shutdownNow();discoveryWorker.shutdownNow();releasePlayer();if(surface!=null){surface.release();surface=null;}if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
 }

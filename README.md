@@ -1,6 +1,8 @@
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.9.0 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.0).
+**Versão atual:** [PTZ Vision 1.9.2 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.2).
+
+Use **Buscar câmeras na rede** nas configurações de conexão para preencher os dados ONVIF automaticamente.
 
 A aba **Controladora** do Windows reúne cartões de câmera, preview ao vivo, seis presets por câmera com chamada explícita, foco, tracking e controles de Pan/Tilt e Zoom. A grade pode ser reorganizada e redimensionada, inclusive em tela cheia.
 
