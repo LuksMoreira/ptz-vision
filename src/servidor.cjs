@@ -110,8 +110,23 @@ function validPreset(position) {
   return validPosition(position.panTilt, 8) && validPosition(position.zoom, 4);
 }
 
-function cameraPresets() {
-  return presets.filter(preset => preset.camera === targetKey()).map(({ id, name }) => ({ id, name }));
+function controllerKey() {
+  const {mode,host,port,endpoint,profile,secure}=connection;
+  if (mode==='serial'||mode==='uvc') return 'controller:'+targetKey();
+  return 'controller:'+JSON.stringify([mode,host,port,endpoint,profile,secure]);
+}
+
+function requireCamera(url) {
+  const expected = url.searchParams.get('expectedConnection');
+  if (expected !== null && expected !== JSON.stringify(connection)) {
+    const error = new Error('A câmera ativa mudou. Selecione a câmera novamente.');
+    error.statusCode = 409;
+    throw error;
+  }
+}
+
+function cameraPresets(key = targetKey()) {
+  return presets.filter(preset => preset.camera === key).map(({ id, name }) => ({ id, name }));
 }
 
 async function saveConfig(nextConnection, nextPresets) {
@@ -284,7 +299,11 @@ const server = http.createServer(async (req, res) => {
       return res.end(file);
     }
     if (req.method === 'GET' && req.url === '/settings') return json(200, settings());
-    if (req.method === 'GET' && req.url === '/presets') return json(200, { camera:targetKey(), presets:cameraPresets() });
+    if (req.method === 'GET' && liveUrl.pathname === '/presets') {
+      requireCamera(liveUrl);
+      const key=liveUrl.searchParams.get('controller')==='true' ? controllerKey() : targetKey();
+      return json(200,{camera:targetKey(),presets:cameraPresets(key)});
+    }
     if (req.method === 'GET' && req.url === '/devices') {
       const [devices, ports] = await Promise.all([bridge('list'), bridge('ports')]);
       return json(200, { devices:JSON.parse(devices), ports:JSON.parse(ports) });
@@ -341,20 +360,24 @@ const server = http.createServer(async (req, res) => {
     if (['/presets', '/presets/recall', '/presets/delete'].includes(url.pathname)) {
       const { pathname, searchParams } = url;
       const result = await serialize(async () => {
-        const key = targetKey();
-        if (searchParams.get('camera') !== key) {
+        requireCamera(url);
+        const controller = searchParams.get('controller') === 'true';
+        const key = controller ? controllerKey() : targetKey();
+        if (searchParams.get('camera') !== targetKey()) {
           return { code: 409, error: 'A conexão mudou. Abra a aba Presets novamente.' };
         }
         if (pathname === '/presets') {
           const name = searchParams.get('name')?.trim();
           if (!name || name.length > 60) return { code: 400, error: 'Digite um nome com até 60 caracteres.' };
-          if (cameraPresets().some(preset => preset.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) {
+          if (controller && !/^Controladora [1-6]$/.test(name)) return {code:400,error:'Posição inválida.'};
+          if (!controller && cameraPresets(key).some(preset => preset.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) {
             return { code: 409, error: 'Já existe um preset com esse nome para esta câmera.' };
           }
           await stopAll();
           const position = await driver.capture();
           if (!validPreset(position)) throw new Error('A câmera retornou uma posição inválida.');
-          await saveConfig(connection, [...presets, { id:randomUUID(), camera:key, name, ...position }]);
+          const retained = controller ? presets.filter(preset => preset.camera !== key || preset.name !== name) : presets;
+          await saveConfig(connection, [...retained, { id:randomUUID(), camera:key, name, ...position }]);
         } else {
           const preset = presets.find(entry => entry.camera === key && entry.id === searchParams.get('id'));
           if (!preset) return { code: 404, error: 'Preset não encontrado.' };
@@ -365,7 +388,7 @@ const server = http.createServer(async (req, res) => {
             await driver.recall(preset);
           }
         }
-        return { code:200, camera:key, presets:cameraPresets() };
+        return { code:200, camera:targetKey(), presets:cameraPresets(key) };
       });
       const { code, ...data } = result;
       return json(code, data);
@@ -390,19 +413,20 @@ const server = http.createServer(async (req, res) => {
       return json(200, saved);
     }
     if (url.pathname === '/stop') {
-      await serialize(stopAll);
+      await serialize(() => { requireCamera(url); return stopAll(); });
       return json(200, {});
     }
     if (url.pathname === '/joystick') {
       const value = readVector(url.searchParams);
       if (!value) return json(400, { error: 'Posição do joystick inválida.' });
-      await serialize(() => joystick(value));
+      await serialize(() => { requireCamera(url); return joystick(value); });
       return json(200, {});
     }
     if (url.pathname === '/focus') {
       const mode = url.searchParams.get('mode');
       if (!['auto', 'manual'].includes(mode)) return json(400, { error: 'Modo de foco inválido' });
       const actual = await serialize(async () => {
+        requireCamera(url);
         if (timers.focus) await move('focus', 'stop', 1);
         if (!driver.focus) throw new Error('Esta conexão não oferece ajuste de foco.');
         return driver.focus(mode);
@@ -414,6 +438,7 @@ const server = http.createServer(async (req, res) => {
       const mode = url.searchParams.get('mode');
       if (!trackingModes.includes(mode)) return json(400, { error: 'Modo inválido' });
       const actual = await serialize(async () => {
+        requireCamera(url);
         if (!connection.runpu) throw new Error('Selecione o rastreamento Runpu nas configurações.');
         await stopAll();
         const result = JSON.parse(await cgi(`ptzctrl.cgi?post_aimode&${mode}`));
@@ -437,13 +462,13 @@ const server = http.createServer(async (req, res) => {
       if (!valid.includes(direction) || !Number.isInteger(speed) || speed < 1 || speed > (axis === 'pan' ? 18 : 7)) {
         return json(400, { error: 'Movimento inválido' });
       }
-      await serialize(() => move(axis, direction, speed));
+      await serialize(() => { requireCamera(url); return move(axis, direction, speed); });
       return json(200, {});
     }
     return json(404, {});
   } catch (error) {
     const message = error.cmd ? 'Falha ao acessar a interface da câmera' : error.message;
-    return json(502, { error: message });
+    return json(error.statusCode === 409 ? 409 : 502, { error: message });
   }
 });
 
