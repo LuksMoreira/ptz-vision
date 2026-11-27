@@ -56,8 +56,9 @@ final class Controller {
     private JSONObject remote(String url,boolean post)throws Exception{return new JSONObject(PcLink.request(connection.getString("host"),connection.getInt("port"),password,url,post));}
     private String id(){return connection.optString("mode").equals("onvif")?"onvif:"+connection.optString("host")+":"+connection.optInt("port")+":"+connection.optString("profile"):connection.optString("host");}
     private JSONObject settings()throws Exception{return new JSONObject().put("camera",connection.getString("host")).put("id",id()).put("connection",new JSONObject(connection.toString())).put("hasPassword",!password.isEmpty()).put("configured",prefs.contains("state"));}
-    private JSONObject presetList()throws Exception{
-        JSONArray list=new JSONArray();for(int i=0;i<presets.length();i++){JSONObject p=presets.getJSONObject(i);if(p.getString("camera").equals(id()))list.put(new JSONObject().put("id",p.getString("id")).put("name",p.getString("name")));}
+    private JSONObject presetList(boolean controllerSlots)throws Exception{
+        String key=(controllerSlots?"controller:":"")+id();
+        JSONArray list=new JSONArray();for(int i=0;i<presets.length();i++){JSONObject p=presets.getJSONObject(i);if(p.getString("camera").equals(key))list.put(new JSONObject().put("id",p.getString("id")).put("name",p.getString("name")));}
         return new JSONObject().put("camera",id()).put("presets",list);
     }
     private static String param(Uri u,String key){String s=u.getQueryParameter(key);return s==null?"":s;}
@@ -89,6 +90,19 @@ final class Controller {
         if(failure!=null)throw failure;
     }
     synchronized void expire(){long now=System.currentTimeMillis();for(String axis:new HashSet<>(moving.keySet()))if(now-moving.get(axis)>1300){try{move(axis,"stop",1);moving.remove(axis);}catch(Exception ignored){/* Retry until stop is acknowledged. */}}}
+    interface PreviewRequest { JSONObject request(String path,boolean post)throws Exception; }
+    synchronized PreviewRequest pcPreview()throws Exception{
+        if(!connection.optString("mode").equals("pc"))return null;
+        String host=connection.getString("host"),key=password;
+        int port=connection.getInt("port");
+        return (path,post)->new JSONObject(PcLink.request(host,port,key,path,post));
+    }
+    synchronized Onvif snapshotCamera()throws Exception{
+        if(!connection.optString("mode").equals("onvif"))return null;
+        String endpoint=(connection.optBoolean("secure")?"https":"http")+"://"+connection.getString("host")+":"
+            +connection.getInt("port")+connection.getString("endpoint");
+        return new Onvif(endpoint,connection.optString("profile"),connection.optString("username"),password);
+    }
     synchronized String previewSource()throws Exception{
         if(connection.optString("mode").equals("pc"))throw new IOException("Controle pelo computador ativo. O vídeo da câmera USB continua no OBS; este modo transmite os comandos PTZ.");
         String source=connection.optString("streamUrl","").trim();
@@ -117,6 +131,7 @@ final class Controller {
     synchronized JSONObject handle(String url,boolean post)throws Exception{
         if(!url.startsWith("/")||url.startsWith("//")||url.length()>4096)throw new IOException("Requisição inválida.");
         Uri u=Uri.parse("https://ptzvision.local"+url);String path=u.getPath();
+        boolean controllerSlots="true".equals(param(u,"controller"));
         if(post&&path.equals("/settings")&&param(u,"mode").equals("pc")){
             String host=param(u,"host"),key=param(u,"password").trim().toLowerCase(java.util.Locale.ROOT);
             int port=integer(u,"port",1,65535);
@@ -139,7 +154,7 @@ final class Controller {
         }
         if(!post){
             if(path.equals("/settings"))return settings();
-            if(path.equals("/presets"))return presetList();
+            if(path.equals("/presets"))return presetList(controllerSlots);
             if(path.equals("/stream")){if(onvif==null)throw new IOException("Selecione ONVIF.");return new JSONObject().put("uri",onvif.stream());}
             if(path.equals("/status")){
                 JSONObject data=settings();boolean online=false,preset=false;String focus=null,failure=null,track=null;
@@ -208,26 +223,33 @@ final class Controller {
         }
         if(path.equals("/presets")||path.equals("/presets/recall")||path.equals("/presets/delete")){
             if(!param(u,"camera").equals(id()))throw new IOException("A conexão mudou. Abra Presets novamente.");
+            String key=(controllerSlots?"controller:":"")+id();
             JSONArray next=new JSONArray(presets.toString());
             if(path.equals("/presets")){
                 String name=param(u,"name").trim();if(name.isEmpty()||name.length()>60)throw new IOException("Digite um nome com até 60 caracteres.");
-                for(int i=0;i<next.length();i++){JSONObject p=next.getJSONObject(i);if(p.optString("camera").equals(id())&&p.optString("name").equalsIgnoreCase(name))throw new IOException("Já existe um preset com esse nome.");}
-                stop();JSONObject p=new JSONObject().put("id",UUID.randomUUID().toString()).put("camera",id()).put("name",name);
+                if(controllerSlots&&!name.matches("Controladora [1-6]"))throw new IOException("Posição inválida.");
+                for(int i=0;i<next.length();i++){
+                    JSONObject p=next.getJSONObject(i);
+                    if(!p.optString("camera").equals(key)||!p.optString("name").equalsIgnoreCase(name))continue;
+                    if(!controllerSlots)throw new IOException("Já existe um preset com esse nome.");
+                    next.remove(i);break;
+                }
+                stop();JSONObject p=new JSONObject().put("id",UUID.randomUUID().toString()).put("camera",key).put("name",name);
                 if(onvif!=null){double[] pos=onvif.position();if(pos==null)throw new IOException("A câmera não fornece posição absoluta completa.");p.put("onvif",new JSONArray(pos));}
                 else p.put("panTilt",new JSONArray(position(0,8))).put("zoom",new JSONArray(position(1,4)));
                 next.put(p);
             }else{
-                int index=-1;for(int i=0;i<next.length();i++){JSONObject p=next.getJSONObject(i);if(p.optString("camera").equals(id())&&p.optString("id").equals(param(u,"id"))){index=i;break;}}
+                int index=-1;for(int i=0;i<next.length();i++){JSONObject p=next.getJSONObject(i);if(p.optString("camera").equals(key)&&p.optString("id").equals(param(u,"id"))){index=i;break;}}
                 if(index<0)throw new IOException("Preset não encontrado.");
                 if(path.endsWith("delete"))next.remove(index);
                 else{
                     stop();JSONObject p=next.getJSONObject(index);
                     if(onvif!=null){JSONArray a=p.getJSONArray("onvif");onvif.recall(new double[]{a.getDouble(0),a.getDouble(1),a.getDouble(2)});}
                     else {JSONArray xy=p.getJSONArray("panTilt"),z=p.getJSONArray("zoom");int[] cmd=new int[13];cmd[0]=1;cmd[1]=6;cmd[2]=2;cmd[3]=8;cmd[4]=8;for(int i=0;i<8;i++)cmd[5+i]=xy.getInt(i);visca.send(false,cmd);visca.send(false,1,4,0x47,z.getInt(0),z.getInt(1),z.getInt(2),z.getInt(3));}
-                    return presetList();
+                    return presetList(controllerSlots);
                 }
             }
-            save(connection,next,password);presets=next;return presetList();
+            save(connection,next,password);presets=next;return presetList(controllerSlots);
         }
         throw new IOException("Comando desconhecido.");
     }

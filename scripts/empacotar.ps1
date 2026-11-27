@@ -6,7 +6,7 @@
     [string]$DesktopSdk,
     [string]$WebViewBootstrapper,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$SetupVersion = '1.9.2'
+    [string]$SetupVersion = '1.9.3'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -56,6 +56,9 @@ Copy-Item -LiteralPath "$root/README.md" -Destination $desktop
 & (Join-Path $PSScriptRoot 'compilar-desktop.ps1') -OutDir $desktop -SdkPackage $DesktopSdk
 
 & (Join-Path $PSScriptRoot 'preparar-video.ps1') -Destination $desktop
+foreach ($file in @('ffmpeg.exe','FFmpeg-LICENSE.txt','FFmpeg-NOTICE.txt')) {
+    Copy-Item -LiteralPath (Join-Path $desktop $file) -Destination $data
+}
 Compress-Archive -Path "$obs/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-OBS-Windows-x64.zip') -Force
 Compress-Archive -Path "$desktop/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vision-Desktop-Windows-x64.zip') -Force
 

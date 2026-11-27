@@ -26,6 +26,9 @@ public final class CameraHttp {
         return "<wsse:Security xmlns:wsse='"+ns+"wssecurity-secext-1.0.xsd' xmlns:wsu='"+ns+"wssecurity-utility-1.0.xsd'><wsse:UsernameToken><wsse:Username>"+xml(user)+"</wsse:Username><wsse:Password Type='"+ns+"username-token-profile-1.0#PasswordDigest'>"+Base64.getEncoder().encodeToString(hash("SHA-1",bytes.toByteArray()))+"</wsse:Password><wsse:Nonce EncodingType='"+ns+"soap-message-security-1.0#Base64Binary'>"+Base64.getEncoder().encodeToString(nonce)+"</wsse:Nonce><wsu:Created>"+created+"</wsu:Created></wsse:UsernameToken></wsse:Security>";
     }
     public String request(String endpoint,String action,String body)throws Exception{
+        return new String(requestBytes(endpoint,action,body),StandardCharsets.UTF_8);
+    }
+    byte[] requestBytes(String endpoint,String action,String body)throws Exception{
         URL url=new URL(endpoint);
         String method=body==null?"GET":"POST", authorization=null;
         for(int attempt=0;attempt<2;attempt++) {
@@ -46,9 +49,8 @@ public final class CameraHttp {
                 InputStream input=code>=400?c.getErrorStream():c.getInputStream();
                 ByteArrayOutputStream out=new ByteArrayOutputStream();
                 if(input!=null)try(InputStream in=input){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>1024*1024)throw new IOException("Resposta da câmera muito grande.");}}
-                String text=out.toString("UTF-8");
                 if(code<200||code>=300)throw new IOException(code==401?"Usuário ou senha recusados pela câmera.":"Câmera respondeu HTTP "+code+". Confira serviço, credenciais e relógio da câmera.");
-                return text;
+                return out.toByteArray();
             } finally {c.disconnect();}
         }
         throw new IOException("Falha na autenticação da câmera.");

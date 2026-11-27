@@ -313,6 +313,7 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['sec-fetch-site'] === 'cross-site') return json(403, {});
       if (liveUrl.pathname === '/live/settings') { await liveReady;return json(200,liveProfile.public()); }
       if (liveUrl.pathname === '/live/status') return json(200,livePreview.status());
+      if (liveUrl.pathname === '/live/frame') return json(200,livePreview.mobileFrame(liveUrl.searchParams.get('session')));
       if (liveUrl.pathname === '/live/video') {
         if (!livePreview.attach(liveUrl.searchParams.get('session'),res)) return json(404,{error:'Reconecte o preview.'});
         return;
@@ -370,7 +371,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/live/start') {
       await liveReady;
-      const source=await liveProfile.source(()=>serialize(async()=>{
+      const useObs = url.searchParams.get('mobile')==='true' && !liveProfile.public().url && connection.mode!=='onvif';
+      const source=useObs ? {obsVirtualCamera:true} : await liveProfile.source(()=>serialize(async()=>{
         if(!driver.stream)throw new Error('Informe a URL do vídeo ou selecione ONVIF para consulta automática.');
         return driver.stream();
       }),connection.host);

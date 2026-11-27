@@ -9,7 +9,7 @@ import org.w3c.dom.*;
 public final class Onvif {
     private final String device,host,requestedProfile;
     private final CameraHttp http;
-    private String media,ptz,profile;
+    private String media,ptz,profile,mediaProfile;
     private boolean movingPan,movingZoom;
     public Onvif(String device,String profile,String user,String password)throws Exception{
         this.device=device;host=new URL(device).getHost();requestedProfile=profile;http=new CameraHttp(user,password);
@@ -32,19 +32,27 @@ public final class Onvif {
         return url.toString();
     }
     private void open()throws Exception{
-        if(profile!=null)return;
+        if(mediaProfile!=null)return;
         Element caps=soap(device,"http://www.onvif.org/ver10/device/wsdl","GetCapabilities","<p:Category>All</p:Category>");
-        media=endpoint(caps,"Media");ptz=endpoint(caps,"PTZ");
+        media=endpoint(caps,"Media");
+        if(first(caps,"PTZ")!=null)ptz=endpoint(caps,"PTZ");
         Element profiles=soap(media,"http://www.onvif.org/ver10/media/wsdl","GetProfiles","");
         NodeList list=profiles.getElementsByTagNameNS("*","Profiles");
+        String firstMedia=null;
         for(int i=0;i<list.getLength();i++){
             Element e=(Element)list.item(i);String token=e.getAttribute("token");
-            if((requestedProfile.isEmpty()&&first(e,"PTZConfiguration")!=null)||token.equals(requestedProfile)){profile=token;break;}
+            if(token.isEmpty())continue;
+            if(firstMedia==null)firstMedia=token;
+            if(requestedProfile.isEmpty()||token.equals(requestedProfile)){
+                if(!requestedProfile.isEmpty())mediaProfile=token;
+                if(first(e,"PTZConfiguration")!=null){profile=token;break;}
+            }
         }
-        if(profile==null)throw new IOException("Nenhum perfil ONVIF com PTZ. Verifique o token nas configurações.");
+        if(mediaProfile==null)mediaProfile=profile!=null?profile:requestedProfile.isEmpty()?firstMedia:null;
+        if(mediaProfile==null)throw new IOException("Perfil de vídeo ONVIF indisponível. Confira o token.");
     }
-    private String token(){return "<p:ProfileToken>"+CameraHttp.xml(profile)+"</p:ProfileToken>";}
-    private Element call(String name,String body)throws Exception{open();return soap(ptz,"http://www.onvif.org/ver20/ptz/wsdl",name,token()+body);}
+    private String token(String value){return "<p:ProfileToken>"+CameraHttp.xml(value)+"</p:ProfileToken>";}
+    private Element call(String name,String body)throws Exception{open();if(ptz==null||profile==null)throw new IOException("Nenhum perfil ONVIF com PTZ.");return soap(ptz,"http://www.onvif.org/ver20/ptz/wsdl",name,token(profile)+body);}
     public double[] position()throws Exception{
         Element status=call("GetStatus","");Element p=first(status,"Position");
         if(p==null)return null;Element xy=first(p,"PanTilt"),z=first(p,"Zoom");if(xy==null||z==null)return null;
@@ -75,5 +83,18 @@ public final class Onvif {
         movingZoom=zoom;
     }
     public void recall(double[] v)throws Exception{call("AbsoluteMove","<p:Position><t:PanTilt x='"+v[0]+"' y='"+v[1]+"'/><t:Zoom x='"+v[2]+"'/></p:Position>");}
-    public String stream()throws Exception{open();return text(soap(media,"http://www.onvif.org/ver10/media/wsdl","GetStreamUri","<p:StreamSetup><t:Stream>RTP-Unicast</t:Stream><t:Transport><t:Protocol>RTSP</t:Protocol></t:Transport></p:StreamSetup>"+token()),"Uri");}
+    public String stream()throws Exception{open();return text(soap(media,"http://www.onvif.org/ver10/media/wsdl","GetStreamUri","<p:StreamSetup><t:Stream>RTP-Unicast</t:Stream><t:Transport><t:Protocol>RTSP</t:Protocol></t:Transport></p:StreamSetup>"+token(mediaProfile)),"Uri");}
+    public String snapshotUrl()throws Exception{
+        open();
+        String ns="http://www.onvif.org/ver10/media/wsdl";
+        URL url=new URL(text(soap(media,ns,"GetSnapshotUri",token(mediaProfile)),"Uri"));
+        if(!host.equals(url.getHost())||url.getUserInfo()!=null||!java.util.Arrays.asList("http","https").contains(url.getProtocol()))
+            throw new IOException("A câmera anunciou um endereço de imagem diferente do IP configurado.");
+        return url.toString();
+    }
+    public byte[] snapshot(String url)throws Exception{
+        byte[] jpeg=http.requestBytes(url,null,null);
+        if(jpeg.length<4||(jpeg[0]&255)!=255||(jpeg[1]&255)!=216)throw new IOException("A câmera não enviou uma imagem JPEG.");
+        return jpeg;
+    }
 }

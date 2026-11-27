@@ -104,9 +104,20 @@ class LivePreview {
   constructor(options={}) {
     this.executable=options.executable || process.env.PTZ_FFMPEG || path.join(__dirname,'ffmpeg.exe');
     this.clients=new Set();this.process=null;this.session=null;this.sourceKey=null;
-    this.frame=null;this.lastFrameAt=0;this.state='idle';this.failure=null;this.timer=null;this.idle=null;this.demo=false;
+    this.frame=null;this.lastFrameAt=0;this.state='idle';this.failure=null;this.timer=null;this.idle=null;this.demo=false;this.mobileLastSeen=0;
   }
   status() { return {state:this.state,failure:this.failure,demo:this.demo,lastFrameAge:this.lastFrameAt ? Date.now()-this.lastFrameAt : null}; }
+  scheduleIdle(timeout) {
+    clearTimeout(this.idle);
+    this.idle=setTimeout(()=>{if(!this.clients.size)this.stop();},timeout);
+    this.idle.unref();
+  }
+  mobileFrame(session) {
+    if (!this.process || session!==this.session || this.demo) return {state:'error',failure:this.failure||'A sessão de vídeo terminou. Reconecte o preview.'};
+    this.mobileLastSeen=Date.now();
+    this.scheduleIdle(5000);
+    return {...this.status(),jpeg:this.frame && this.frame.length<=700000 ? this.frame.toString('base64') : null};
+  }
   start(source) {
     if(this.process && this.sourceKey === JSON.stringify(source)) return this.session;
     if(!fs.existsSync(this.executable)) throw new Error('Componente de vídeo não encontrado. Instale o pacote atualizado com FFmpeg.');
@@ -114,6 +125,7 @@ class LivePreview {
     this.demo=source.demo===true;
     const args=['-hide_banner','-loglevel','error','-nostdin'];
     if(this.demo)args.push('-re','-f','lavfi','-i','testsrc2=size=1280x720:rate=20');
+    else if(source.obsVirtualCamera===true)args.push('-f','dshow','-i','video=OBS Virtual Camera');
     else {
       const protocol=new URL(source.url).protocol;
       if(protocol === 'rtsp:' || protocol === 'rtsps:')args.push('-rtsp_transport',source.transport,'-timeout','5000000');
@@ -137,7 +149,7 @@ class LivePreview {
     this.timer=setInterval(()=>{
       if(Date.now()-(this.lastFrameAt || began)>12000)this.fail('Sem imagem há 12 segundos. Confira a câmera e reconecte o vídeo.',child);
     },1000);this.timer.unref();
-    this.idle=setTimeout(()=>{if(!this.clients.size)this.stop();},15000);this.idle.unref();
+    this.scheduleIdle(15000);
     return this.session;
   }
   attach(session,res) {
@@ -147,7 +159,7 @@ class LivePreview {
     this.clients.add(res);if(this.frame)this.write(res,this.frame);
     res.on('close',()=>{
       this.clients.delete(res);
-      if(!this.clients.size){clearTimeout(this.idle);this.idle=setTimeout(()=>{if(!this.clients.size)this.stop();},2000);this.idle.unref();}
+      if(!this.clients.size)this.scheduleIdle(Date.now()-this.mobileLastSeen<5000 ? 5000 : 2000);
     });
     return true;
   }
@@ -165,7 +177,7 @@ class LivePreview {
     clearInterval(this.timer);clearTimeout(this.idle);this.timer=this.idle=null;
     const child=this.process;this.process=null;if(child)child.kill();
     for(const client of this.clients)client.end();this.clients.clear();
-    this.session=null;this.sourceKey=null;this.frame=null;this.lastFrameAt=0;this.state='idle';this.failure=null;this.demo=false;
+    this.session=null;this.sourceKey=null;this.frame=null;this.lastFrameAt=0;this.state='idle';this.failure=null;this.demo=false;this.mobileLastSeen=0;
   }
 }
 
