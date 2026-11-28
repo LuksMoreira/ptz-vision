@@ -73,7 +73,6 @@
  @media(max-width:540px){:root{--size:138px}.topbar{inset:16px 16px auto}.brand small{display:none}.brand strong{font-size:12px}.brand svg{width:22px}.connection{position:absolute;top:56px;left:0;max-width:65%;margin:0}.tools{margin-left:auto}.tools button{width:39px;min-height:39px}.pan-zone{left:20px;bottom:32px}.zoom-zone{right:26px;bottom:32px;width:64px}.zoom-stick{width:64px}.zoom-stick .knob{width:50px;height:50px;left:6px;top:calc(50% - 25px)}.track-zone{bottom:226px}.stop-button{bottom:183px}.video-state{top:76px;left:auto;right:16px;transform:none}.video-hint{top:35%}form{grid-template-columns:1fr}.full{grid-column:auto}.panel{padding:19px}.sheet{padding:10px}#toast{max-width:90%;bottom:6px;font-size:10px}.control-label{font-size:8px}}
  @media(max-height:480px) and (min-width:541px){:root{--size:136px}.topbar{inset:13px 22px auto}.pan-zone,.zoom-zone{bottom:20px}.track-zone{bottom:25px}.stop-button{bottom:136px}.video-state{top:67px}.control-label{margin-top:8px}.video-hint{top:39%}.brand small{display:none}}
 
- #networkPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
  .mobile-tabs{position:absolute;top:var(--mobile-nav-top,76px);left:16px;display:flex;gap:6px;pointer-events:auto;z-index:2}
  .mobile-tabs button{min-height:36px;padding:0 10px;background:var(--surface);color:var(--ink)}
  .mobile-tabs button[aria-pressed=true],.controller-slots button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
@@ -124,7 +123,6 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
 </head>
 <body>
 <main class="hud" aria-label="Preview e controles da câmera">
- <img id="networkPreview" alt="Imagem da câmera" hidden>
  <header class="topbar">
   <div class="brand"><div><svg xmlns="http://www.w3.org/2000/svg" class="brand-icon" aria-hidden="true" viewBox="0 0 512 512"><defs><linearGradient id="main-bg" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#354158"/><stop offset="1" stop-color="#202736"/></linearGradient><linearGradient id="main-signal" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#5be4ff"/><stop offset=".46" stop-color="#3abaff"/><stop offset="1" stop-color="#4274ff"/></linearGradient><radialGradient id="main-glass" cx=".3" cy=".22" r=".85"><stop stop-color="#63dafa"/><stop offset=".45" stop-color="#348bfa"/><stop offset="1" stop-color="#3056d3"/></radialGradient><linearGradient id="main-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff" stop-opacity=".35"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".03"/><stop offset="1" stop-color="#090f20" stop-opacity=".4"/></linearGradient><filter id="main-lift" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#0c1227" flood-opacity=".65"/></filter><filter id="main-lens"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#0c152b" flood-opacity=".5"/></filter></defs><rect x="3" y="3" width="506" height="506" rx="112" fill="url(#main-bg)"/><rect x="5" y="5" width="502" height="502" rx="110" fill="none" stroke="url(#main-edge)" stroke-width="3"/><g filter="url(#main-lift)" fill="none" stroke="url(#main-signal)" stroke-width="23" stroke-linecap="round"><path d="M128 207v-23c0-31 25-56 56-56h144c31 0 56 25 56 56v23M128 305v23c0 31 25 56 56 56h144c31 0 56-25 56-56v-23"/></g><circle cx="256" cy="256" r="52" fill="none" stroke="url(#main-signal)" stroke-width="23" filter="url(#main-lift)"/></svg><span>PTZ<span class="brand-vision">vision</span></span></div></div>
   <div class="connection" id="connection" data-online="false"><i class="dot"></i><span id="cameraStatus">Configure a câmera</span></div>
@@ -179,8 +177,16 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
 <h2>Atualizações</h2><p class="help">Disponível quando o repositório PTZ Vision no GitHub estiver público. A instalação será feita somente por você.</p>
 <label class="toggle"><input id="updatesEnabled" type="checkbox">Verificar atualizações ao iniciar</label>
 <p id="updatesState" role="status">Verificação automática desativada.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="updatesCheck">Verificar agora</button><a id="updatesLink" target="_blank" rel="noopener" hidden>Ver atualização no GitHub ↗</a></div></div><button type="button" class="theme-toggle" aria-pressed="false">Tema claro</button><form id="settingsForm"><p id="pcHelp" class="help full" hidden>Ative “Controle pelo celular” nas configurações do PTZ Vision do computador. Informe o IP, a porta e a chave exibidos lá. O PC deve estar ligado na mesma rede. Para ver uma câmera USB, inicie a Câmera virtual do OBS. Para câmeras de rede, o celular usa a fonte de vídeo do PTZ Vision no PC.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="updatesCheck">Verificar agora</button><a id="updatesLink" target="_blank" rel="noopener" hidden>Ver atualização no GitHub ↗</a></div></div><button type="button" class="theme-toggle" aria-pressed="false">Tema claro</button><form id="settingsForm"><p id="pcHelp" class="help full" hidden>Ative “Controle pelo celular” nas configurações do PTZ Vision do computador. Use Buscar computadores na rede e autorize o número do celular no PC. A chave continua disponível para conexão manual. O PC deve estar ligado na mesma rede. Para ver uma câmera USB, inicie a Câmera virtual do OBS. Para câmeras de rede, o celular usa a fonte de vídeo do PTZ Vision no PC.</p>
    <div class="field"><label for="mode">Protocolo PTZ</label><select id="mode" name="mode"><option value="pc">Conectar ao computador · USB / OBS</option><option value="visca-tcp">VISCA TCP</option><option value="visca-udp">VISCA UDP</option><option value="visca-sony">VISCA over IP · Sony</option><option value="onvif">ONVIF</option></select></div>
+   <div class="field full">
+    <button type="button" id="discoverPc" class="secondary">Buscar computadores na rede</button>
+    <label for="discoveredPc" hidden>Computadores encontrados</label>
+    <select id="discoveredPc" hidden></select>
+    <button type="button" id="pairPc" class="secondary" hidden>Parear computador</button>
+    <button type="button" id="cancelPairPc" class="secondary" hidden>Cancelar pareamento</button>
+    <small id="pcDiscoveryStatus" role="status"></small>
+   </div>
    <div class="field full">
     <button type="button" id="discoverCameras" class="secondary">Buscar câmeras na rede</button>
     <label for="discoveredCameras" hidden>Câmeras encontradas</label>
@@ -212,7 +218,11 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
  let bridgeId=0;const pending=new Map();
  window.ptzReply=(id,data,ok)=>{const task=pending.get(id);if(!task)return;clearTimeout(task.timeout);pending.delete(id);ok?task.resolve(data):task.reject(new Error(data.error||'Falha de comunicação.'));};
- function request(url,post=false){return new Promise((resolve,reject)=>{const id=String(++bridgeId);const timeout=setTimeout(()=>{pending.delete(id);reject(new Error('A câmera demorou a responder.'));},20000);pending.set(id,{resolve,reject,timeout});PtzAndroid.request(id,url,post);});}
+ function bridgeRequest(send,wait=20000){return new Promise((resolve,reject)=>{
+  const id=String(++bridgeId),timeout=setTimeout(()=>{pending.delete(id);reject(new Error('Tempo de conexão excedido.'));},wait);
+  pending.set(id,{resolve,reject,timeout});send(id);
+ });}
+ function request(url,post=false){return bridgeRequest(id=>PtzAndroid.request(id,url,post));}
  let connection=null,cameraKey=null,axes=[false,false,false,false],focus=null,tracking=null,presetSupport=false;
  let busy=false,trackingBusy=false,refreshing=false,sheet=null,lastSheetButton=null,toastTimer;
  function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').hidden=!text;if(text)toastTimer=setTimeout(()=>{$('#toast').hidden=true;},6500);}
@@ -286,7 +296,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  });
  window.addEventListener('keyup',e=>{if(!keyboard.delete(e.key))return;vector.x=(keyboard.has('ArrowRight')?.45:0)-(keyboard.has('ArrowLeft')?.45:0);vector.y=(keyboard.has('ArrowUp')?.45:0)-(keyboard.has('ArrowDown')?.45:0);vector.z=(keyboard.has('+')||keyboard.has('=')?.4:0)-(keyboard.has('-')?.4:0);changed();});
  function openSheet(name,button){stopAll();keyboard.clear();lastSheetButton=button;sheet=name;$$('.sheet').forEach(el=>{el.hidden=el.id!==name;});updateControls();$('#'+name).querySelector('[data-close]').focus();if(name==='settingsSheet')fillSettings();if(name==='presetsSheet')loadPresets();}
- function closeSheet(){if(busy)return;stopAll();$$('.sheet').forEach(el=>el.hidden=true);sheet=null;updateControls();lastSheetButton?.focus();}
+ function closeSheet(){if(busy)return;if(pairing)PtzAndroid.cancelPair();stopAll();$$('.sheet').forEach(el=>el.hidden=true);sheet=null;updateControls();lastSheetButton?.focus();}
  window.ptzBack=()=>{if(sheet){closeSheet();return true;}return false;};
  $$('[data-close]').forEach(b=>b.onclick=closeSheet);
  for(const [id,name] of [['openSettings','settingsSheet'],['openPresets','presetsSheet'],['openFocus','focusSheet']])$('#'+id).onclick=()=>openSheet(name,$('#'+id));
@@ -307,11 +317,6 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
   try{const data=await request('/tracking?mode='+(tracking==='Off'?'Single_Track':'Off'),true);tracking=data.tracking;toast(tracking==='Off'?'Tracking desativado.':'Tracking ativado.');}
   catch(error){toast(error.message);}finally{trackingBusy=false;updateControls();refresh();}
  };
- window.ptzFrame=jpeg=>{
-  const image=$('#networkPreview');
-  if(jpeg){image.src='data:image/jpeg;base64,'+jpeg;image.hidden=false;}
-  else{image.hidden=true;image.removeAttribute('src');}
- };
  window.ptzVideo=(state,message)=>{
   $('#videoState').dataset.state=state;$('#videoLabel').textContent={idle:'SEM VÍDEO',loading:'CONECTANDO',live:'AO VIVO',error:'VÍDEO INDISPONÍVEL'}[state]||state;
   $('#videoHint').hidden=state==='live';$('#videoTitle').textContent=state==='error'?'Não foi possível abrir o preview':state==='loading'?'Conectando à câmera…':'Sua câmera em tela cheia';
@@ -327,7 +332,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
   else PtzAndroid.previewStart();
  }
  $('#reconnect').onclick=$('#controllerConnectPreview').onclick=reconnectPreview;
- const controllerAssets=[['.pan-zone','#controllerPanHome'],['.zoom-zone','#controllerZoomHome'],['.track-zone','#controllerTrackingHome'],['#stop','#controllerStopHome'],['#networkPreview','#controllerVideoStage']].map(([selector,target])=>{
+ const controllerAssets=[['.pan-zone','#controllerPanHome'],['.zoom-zone','#controllerZoomHome'],['.track-zone','#controllerTrackingHome'],['#stop','#controllerStopHome']].map(([selector,target])=>{
   const element=$(selector),anchor=document.createComment('Posição na aba Live');
   element.before(anchor);
   return {element,anchor,target:$(target)};
@@ -404,8 +409,58 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  $('#controllerSave').onclick=()=>controllerPreset(true);
  $('#controllerRecall').onclick=()=>controllerPreset(false);
  const settings=$('#settingsForm'),ports={'visca-tcp':5678,'visca-udp':1259,'visca-sony':52381,onvif:80,pc:8759};
- function modeFields(){const pc=$('#mode').value==='pc';for(const group of $$('[data-mode]')){group.hidden=group.dataset.mode!==$('#mode').value;group.querySelectorAll('input').forEach(el=>el.disabled=group.hidden);}for(const input of settings.querySelectorAll('[name]')){if(['mode','host','port','password'].includes(input.name))continue;const group=input.closest('[data-mode]');input.disabled=pc||!!group?.hidden;const field=input.closest('.field')||input.closest('label.toggle');if(field&&!group)field.hidden=pc;}$('#pcHelp').hidden=!pc;settings.querySelector('label[for=host]').textContent=pc?'IP do computador':'IP da câmera';settings.querySelector('label[for=port]').textContent=pc?'Porta de acesso do computador':'Porta de controle';settings.querySelector('label[for=password]').textContent=pc?'Chave de conexão · vazio mantém a salva':'Senha da câmera';$('#password').placeholder=pc?'Cole a chave exibida no PC':'';settings.querySelector('button[type=submit]').textContent=pc?'Conectar ao computador':'Salvar e abrir preview';for(const p of settings.querySelectorAll('p.help:not(#pcHelp)'))p.hidden=pc;}
+ function modeFields(){const pc=$('#mode').value==='pc';for(const group of $$('[data-mode]')){group.hidden=group.dataset.mode!==$('#mode').value;group.querySelectorAll('input').forEach(el=>el.disabled=group.hidden);}for(const input of settings.querySelectorAll('[name]')){if(['mode','host','port','password'].includes(input.name))continue;const group=input.closest('[data-mode]');input.disabled=pc||!!group?.hidden;const field=input.closest('.field')||input.closest('label.toggle');if(field&&!group)field.hidden=pc;}$('#pcHelp').hidden=!pc;settings.querySelector('label[for=host]').textContent=pc?'IP do computador':'IP da câmera';settings.querySelector('label[for=port]').textContent=pc?'Porta de acesso do computador':'Porta de controle';settings.querySelector('label[for=password]').textContent=pc?'Chave de conexão · vazio mantém a salva':'Senha da câmera';$('#password').placeholder=pc?'Cole a chave exibida no PC':'';settings.querySelector('button[type=submit]').textContent=pc?'Conectar ao computador':'Salvar e abrir preview';for(const p of settings.querySelectorAll('p.help:not(#pcHelp)'))p.hidden=pc;showPcPair();}
  $('#mode').onchange=()=>{$('#port').value=ports[$('#mode').value];modeFields();};
+ const pcList=$('#discoveredPc'),pcStatus=$('#pcDiscoveryStatus'),pcPair=$('#pairPc'),pcCancel=$('#cancelPairPc');
+ let computers=[],pairing=false;
+ function showPcPair(){
+  pcPair.hidden=$('#mode').value!=='pc'||pairing;
+  pcCancel.hidden=!pairing;
+ }
+ $('#discoverPc').onclick=async()=>{
+  const button=$('#discoverPc');
+  button.disabled=true;
+  pcList.hidden=pcList.labels[0].hidden=true;
+  pcStatus.textContent='Procurando computadores…';
+  try{
+   ({computers}=await request('/discover-pc',true));
+   pcList.replaceChildren(new Option('Selecione um computador',''),...computers.map((pc,index)=>new Option(pc.name+' · '+pc.host,String(index))));
+   pcList.hidden=pcList.labels[0].hidden=!computers.length;
+   pcStatus.textContent=computers.length?'Selecione um computador para parear.':'Nenhum PC respondeu. Ative o acesso pelo celular no PC. Você também pode informar o IP e parear sem a chave.';
+   if(!computers.length){$('#mode').value='pc';$('#mode').onchange();}
+  }catch(error){pcStatus.textContent=error.message;}
+  finally{button.disabled=pairing;}
+ };
+ pcList.onchange=()=>{
+  if(pcList.value==='')return;
+  const pc=computers[Number(pcList.value)];
+  $('#mode').value='pc';modeFields();
+  $('#host').value=pc.host;$('#port').value=pc.port;
+  $('#password').value='';
+  pcStatus.textContent='No PC, clique em Parear celular. Em seguida, toque em Parear computador.';
+ };
+ window.ptzPairCode=code=>{if(pairing)pcStatus.textContent='Autorize no PC o número '+code+'.';};
+ pcCancel.onclick=()=>PtzAndroid.cancelPair();
+ function applySavedConnection(data){
+  setConnection(data);$('#password').value='';motionEnabled=false;axes=[false,false,false,false];tracking=null;busy=false;
+  closeSheet();PtzAndroid.previewStart();toast('Conexão salva. Abrindo preview…');refresh();
+ }
+ pcPair.onclick=async()=>{
+  if(pairing||busy)return;
+  const host=$('#host'),port=$('#port');
+  if(!host.reportValidity()||!port.reportValidity())return;
+  pairing=true;showPcPair();
+  $('#discoverPc').disabled=pcList.disabled=settings.querySelector('button[type=submit]').disabled=true;
+  pcStatus.textContent='Solicitando pareamento…';
+  try{
+   const data=await bridgeRequest(id=>PtzAndroid.pairPc(id,host.value,Number(port.value)),130000);
+   if(sheet==='settingsSheet')applySavedConnection(data);
+  }catch(error){pcStatus.textContent=error.message;}
+  finally{
+   pairing=false;showPcPair();
+   $('#discoverPc').disabled=pcList.disabled=settings.querySelector('button[type=submit]').disabled=false;
+  }
+ };
  const discoveryButton=$('#discoverCameras'),discoveryList=$('#discoveredCameras'),discoveryStatus=$('#discoveryStatus');
  let discoveredCameras=[];
  discoveryButton.onclick=async()=>{
@@ -437,8 +492,8 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  };
  function fillSettings(){if(!connection)return;for(const input of settings.querySelectorAll('[name]')){if(input.type==='checkbox')input.checked=connection[input.name]===true;else if(input.name!=='password')input.value=connection[input.name]??(input.name==='endpoint'?'/onvif/device_service':input.name==='localPort'?'0':'');}$('#password').value='';settings.elements.clearPassword.checked=false;$('#settingsMessage').textContent='';modeFields();}
  settings.onsubmit=async e=>{
-  e.preventDefault();if(busy)return;busy=true;updateControls();settings.querySelector('button[type=submit]').disabled=true;$('#settingsMessage').textContent='Salvando…';
-  try{await stopAll();PtzAndroid.previewStop();const data=await request('/settings?'+new URLSearchParams(new FormData(settings)),true);setConnection(data);$('#password').value='';motionEnabled=false;axes=[false,false,false,false];tracking=null;busy=false;closeSheet();PtzAndroid.previewStart();toast('Conexão salva. Abrindo preview…');refresh();}
+  e.preventDefault();if(busy||pairing)return;busy=true;updateControls();settings.querySelector('button[type=submit]').disabled=true;$('#settingsMessage').textContent='Salvando…';
+  try{await stopAll();PtzAndroid.previewStop();const data=await request('/settings?'+new URLSearchParams(new FormData(settings)),true);applySavedConnection(data);}
   catch(error){$('#settingsMessage').textContent=error.message;}
   finally{busy=false;settings.querySelector('button[type=submit]').disabled=false;updateControls();}
  };

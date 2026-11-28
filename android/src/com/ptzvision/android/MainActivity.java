@@ -5,6 +5,9 @@ import android.os.*;
 import android.webkit.*;
 import android.view.*;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
@@ -18,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class MainActivity extends Activity {
     private WebView web;
     private TextureView video;
+    private ImageView previewImage;
     private MediaPlayer player;
     private Surface surface;
     private String pendingSource;
@@ -33,6 +37,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService watchdog=Executors.newSingleThreadScheduledExecutor();
     private final AtomicInteger generation=new AtomicInteger(),previewGeneration=new AtomicInteger();
+    private final AtomicInteger pairingGeneration=new AtomicInteger();
     private volatile boolean active;
     private Runnable videoTimeout;
 
@@ -43,6 +48,8 @@ public final class MainActivity extends Activity {
         try{controller=new Controller(this);}catch(Exception e){new AlertDialog.Builder(this).setTitle("PTZ Vision").setMessage("NÃ£o foi possÃ­vel abrir as configuraÃ§Ãµes: "+Controller.message(e)).setPositiveButton("Fechar",(d,w)->finish()).show();return;}
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(32,40,56));
         video=new TextureView(this);video.setAlpha(0);root.addView(video,new FrameLayout.LayoutParams(-1,-1));
+        previewImage=new ImageView(this);previewImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        root.addView(previewImage,new FrameLayout.LayoutParams(-1,-1));
         video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
             public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){surface=new Surface(t);if(pendingSource!=null&&active)play(pendingSource,previewGeneration.get());}
             public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){fitVideo();}
@@ -84,6 +91,13 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void updatesOpen(){if(updateChecker==null)return;String url=updateChecker.releaseUrl();if(!url.isEmpty())runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void request(String id,String url,boolean post){
             if(id.length()>20||!id.matches("[0-9]+"))return;
+            if (post && "/discover-pc".equals(url)) {
+                discoveryWorker.execute(()->{
+                    try{reply(id,PcLink.discover(),true);}
+                    catch(Exception e){answerError(id,e);}
+                });
+                return;
+            }
             if (post && "/discover".equals(url)) {
                 discoveryWorker.execute(()->{
                     try{reply(id,CameraDiscovery.scan(MainActivity.this),true);}
@@ -99,6 +113,25 @@ public final class MainActivity extends Activity {
                 }catch(Exception e){try{reply(id,new JSONObject().put("error",Controller.message(e)),false);}catch(Exception ignored){}}
             });
         }
+        @JavascriptInterface public void pairPc(String id,String host,int port){
+            if(id==null||!id.matches("[0-9]{1,20}"))return;
+            int epoch=pairingGeneration.incrementAndGet();
+            discoveryWorker.execute(()->{
+                try{
+                    String key=PcLink.pair(host,port,code->runOnUiThread(()->{
+                        if(web!=null&&active&&epoch==pairingGeneration.get())web.evaluateJavascript("window.ptzPairCode&&window.ptzPairCode("+JSONObject.quote(code)+")",null);
+                    }),()->active&&epoch==pairingGeneration.get());
+                    worker.execute(()->{
+                        if(!active||epoch!=pairingGeneration.get()){answerError(id,new Exception("Pareamento cancelado."));return;}
+                        try{
+                            JSONObject result=controller.handle("/settings?mode=pc&host="+host+"&port="+port+"&password="+key,true);
+                            reply(id,result,true);
+                        }catch(Exception e){answerError(id,e);}
+                    });
+                }catch(Exception e){answerError(id,e);}
+            });
+        }
+        @JavascriptInterface public void cancelPair(){pairingGeneration.incrementAndGet();}
         @JavascriptInterface public String themeRead(){return getSharedPreferences("appearance",MODE_PRIVATE).getString("theme","dark");}
         @JavascriptInterface public void themeWrite(String value){if("dark".equals(value)||"light".equals(value))getSharedPreferences("appearance",MODE_PRIVATE).edit().putString("theme",value).apply();}
         @JavascriptInterface public String controlLayoutRead(){return getSharedPreferences("control-layout",MODE_PRIVATE).getString("profiles","{}");}
@@ -108,7 +141,7 @@ public final class MainActivity extends Activity {
             catch(Exception e){return false;}
         }
         @JavascriptInterface public void previewStart(){runOnUiThread(()->startPreview());}
-        @JavascriptInterface public void previewStop(){runOnUiThread(()->{previewWanted=false;previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();videoFrame("");videoEvent("idle","Preview parado.");});}
+        @JavascriptInterface public void previewStop(){runOnUiThread(()->{previewWanted=false;previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();clearPreviewImage();videoEvent("idle","Preview parado.");});}
         @JavascriptInterface public void previewBounds(double x,double y,double width,double height,double viewport){
             runOnUiThread(()->{
                 if(web==null||video==null)return;
@@ -121,13 +154,14 @@ public final class MainActivity extends Activity {
                     bounds.topMargin=web.getPaddingTop()+(int)Math.round(y*scale);
                 }
                 video.setLayoutParams(bounds);
+                previewImage.setLayoutParams(new FrameLayout.LayoutParams(bounds));
             });
         }
         @JavascriptInterface public void openCamera(){worker.execute(()->{try{String host=controller.handle("/settings",false).getString("camera");runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("http://"+host+"/")));}catch(Exception ignored){}});}catch(Exception ignored){}});}
     }
     private void startPreview(){
         if(!active||controller==null)return;
-        previewWanted=true;int epoch=previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();videoFrame("");
+        previewWanted=true;int epoch=previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();clearPreviewImage();
         videoEvent("loading","Conectando ao vÃ­deoâ€¦");
         previewWorker.execute(()->{
             try{
@@ -148,12 +182,24 @@ public final class MainActivity extends Activity {
     }
     private boolean previewActive(int epoch){return active&&previewWanted&&epoch==previewGeneration.get();}
     private void previewError(int epoch,String message){
-        runOnUiThread(()->{if(previewActive(epoch)){videoFrame("");videoEvent("error",message);}});
+        runOnUiThread(()->{if(previewActive(epoch)){clearPreviewImage();videoEvent("error",message);}});
     }
     private void publishFrame(int epoch,String jpeg){
-        runOnUiThread(()->{if(previewActive(epoch)){videoFrame(jpeg);videoEvent("live","Ao vivo");}});
+        publishFrame(epoch,java.util.Base64.getDecoder().decode(jpeg));
+    }
+    private void publishFrame(int epoch,byte[] jpeg){
+        Bitmap bitmap=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
+        if(bitmap==null)return;
+        runOnUiThread(()->{if(previewActive(epoch)){
+            boolean first=previewImage.getDrawable()==null;
+            previewImage.setImageBitmap(bitmap);
+            if(first)videoEvent("live","Ao vivo");
+        }else bitmap.recycle();});
     }
     private void pollPcFrame(Controller.PreviewRequest pc,String session,int epoch){
+        pollPcFrame(pc,session,epoch,0);
+    }
+    private void pollPcFrame(Controller.PreviewRequest pc,String session,int epoch,int failures){
         if(!previewActive(epoch))return;
         try{
             JSONObject frame=pc.request("/live/frame?session="+session,false);
@@ -164,7 +210,10 @@ public final class MainActivity extends Activity {
             String jpeg=frame.optString("jpeg","");
             if(!jpeg.isEmpty()&&!"null".equals(jpeg))publishFrame(epoch,jpeg);
             previewWorker.schedule(()->pollPcFrame(pc,session,epoch),160,TimeUnit.MILLISECONDS);
-        }catch(Exception e){previewError(epoch,Controller.message(e));}
+        }catch(Exception e){
+            if(previewActive(epoch)&&failures<2)previewWorker.schedule(()->pollPcFrame(pc,session,epoch,failures+1),500,TimeUnit.MILLISECONDS);
+            else previewError(epoch,Controller.message(e));
+        }
     }
     private void fallbackPreview(int epoch,String reason){
         if(!previewActive(epoch))return;
@@ -182,7 +231,7 @@ public final class MainActivity extends Activity {
     private void pollSnapshot(Onvif camera,String url,int epoch){
         if(!previewActive(epoch))return;
         try{
-            publishFrame(epoch,java.util.Base64.getEncoder().encodeToString(camera.snapshot(url)));
+            publishFrame(epoch,camera.snapshot(url));
             previewWorker.schedule(()->pollSnapshot(camera,url,epoch),650,TimeUnit.MILLISECONDS);
         }catch(Exception e){previewError(epoch,Controller.message(e));}
     }
@@ -215,11 +264,12 @@ public final class MainActivity extends Activity {
     private void cancelVideoTimeout(){if(videoTimeout!=null){ui.removeCallbacks(videoTimeout);videoTimeout=null;}}
     private void releasePlayer(){cancelVideoTimeout();if(video!=null)video.setAlpha(0);if(player!=null){MediaPlayer old=player;player=null;old.setOnErrorListener(null);old.setOnPreparedListener(null);old.setOnInfoListener(null);old.setOnCompletionListener(null);old.release();}}
     private void videoEvent(String state,String message){if(web!=null)web.evaluateJavascript("window.ptzVideo&&window.ptzVideo("+JSONObject.quote(state)+","+JSONObject.quote(message)+")",null);}
-    private void videoFrame(String jpeg){if(web!=null)web.evaluateJavascript("window.ptzFrame&&window.ptzFrame("+JSONObject.quote(jpeg)+")",null);}
+    private void clearPreviewImage(){if(previewImage!=null)previewImage.setImageDrawable(null);}
     private void reply(String id,JSONObject result,boolean ok){String script="window.ptzReply("+JSONObject.quote(id)+","+result.toString()+","+ok+")";runOnUiThread(()->{if(web!=null)web.evaluateJavascript(script,null);});}
+    private void answerError(String id,Exception error){try{reply(id,new JSONObject().put("error",Controller.message(error)),false);}catch(Exception ignored){}}
     @Override protected void onResume(){super.onResume();active=true;if(web!=null)web.onResume();if(previewWanted)startPreview();}
     @Override protected void onPause(){
-        active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();
+        active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();pairingGeneration.incrementAndGet();pendingSource=null;releasePlayer();clearPreviewImage();
         if(web!=null){web.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);web.onPause();}
         if(controller!=null)worker.execute(()->{try{controller.stop();}catch(Exception ignored){}});super.onPause();
     }

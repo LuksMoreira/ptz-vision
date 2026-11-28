@@ -2,7 +2,8 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const {randomBytes,createHmac,timingSafeEqual} = require('node:crypto');
+const dgram = require('node:dgram');
+const {randomBytes,createHmac,timingSafeEqual,createHash,createPublicKey,publicEncrypt,constants} = require('node:crypto');
 const {secret} = require('./live.cjs');
 
 function privateAddress(ip) {
@@ -21,6 +22,7 @@ class RemoteControl {
   constructor(directory,localPort,remotePort=8759) {
     this.file=path.join(directory,'remote.json');this.localPort=localPort;this.port=remotePort;
     this.key='';this.enabled=false;this.server=null;this.error='';this.nonces=new Map();this.pending=0;
+    this.discovery=null;this.pairUntil=0;this.pairs=new Map();
   }
   async load() {
     try {
@@ -42,12 +44,17 @@ class RemoteControl {
   }
   async configure(enabled,rotate=false) {
     if(rotate||!this.key)this.key=randomBytes(32).toString('hex');
-    this.nonces.clear();this.error='';
+    this.nonces.clear();this.pairs.clear();this.pairUntil=0;this.error='';
     if(enabled)await this.start();else this.close();
     try{await this.save(enabled);}catch(e){this.close();throw e;}
     return this.public();
   }
-  close(){this.enabled=false;if(this.server){this.server.close();this.server.closeAllConnections();this.server=null;}this.nonces.clear();}
+  close(){
+    this.enabled=false;
+    if(this.server){this.server.close();this.server.closeAllConnections();this.server=null;}
+    if(this.discovery){this.discovery.close();this.discovery=null;}
+    this.nonces.clear();this.pairs.clear();this.pairUntil=0;
+  }
   async start() {
     if(this.server){this.enabled=true;return;}
     const server=http.createServer((req,res)=>this.handle(req,res));
@@ -55,12 +62,65 @@ class RemoteControl {
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(this.port,'0.0.0.0',()=>{server.removeListener('error',reject);resolve();});});
     server.on('error',e=>{this.error=e.code==='EADDRINUSE'?'A porta de acesso pelo celular está ocupada.':'Falha no acesso pelo celular.';});
     this.server=server;this.enabled=true;
+    const discovery=dgram.createSocket('udp4');
+    this.discovery=discovery;
+    discovery.on('error',()=>{
+      if(this.discovery===discovery){this.discovery=null;try{discovery.close();}catch{}}
+    });
+    discovery.on('message',(message,sender)=>{
+      if(!this.enabled||!privateAddress(sender.address)||message.toString()!=='PTZVISION-PC/1')return;
+      const response=Buffer.from(JSON.stringify({service:'PTZVISION-PC/1',name:os.hostname().slice(0,80),port:this.port}));
+      discovery.send(response,sender.port,sender.address,()=>{});
+    });
+    discovery.bind(this.port,'0.0.0.0');
+  }
+  pairingState() {
+    const now=Date.now();
+    for(const [id,pair] of this.pairs)if(pair.expires<=now)this.pairs.delete(id);
+    return {open:this.pairUntil>now,requests:[...this.pairs.values()].filter(pair=>!pair.approved).map(({id,code})=>({id,code}))};
+  }
+  openPairing() {
+    if(!this.enabled)throw new Error('Ative o acesso pelo celular antes de parear.');
+    this.pairs.clear();this.pairUntil=Date.now()+120000;
+    return this.pairingState();
+  }
+  approvePair(id) {
+    if(!this.pairingState().open)throw new Error('A janela de pareamento expirou.');
+    const pair=this.pairs.get(id);
+    if(!pair||pair.approved)throw new Error('Solicitação de pareamento indisponível.');
+    pair.approved=publicEncrypt({key:pair.key,padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},Buffer.from(this.key)).toString('base64');
+    this.pairUntil=0;
+    for(const other of this.pairs.keys())if(other!==id)this.pairs.delete(other);
+    return this.pairingState();
+  }
+  pairRequest(req,url,answer) {
+    const state=this.pairingState();
+    const id=url.searchParams.get('id');
+    if(!/^[a-f0-9]{32}$/.test(id||''))return answer(400,{error:'Solicitação de pareamento inválida.'});
+    const existing=this.pairs.get(id),address=req.socket.remoteAddress;
+    if(req.method==='GET'&&url.pathname==='/pair/status'){
+      if(!existing||existing.address!==address)return answer(404,{error:'Solicitação expirada. Busque o computador novamente.'});
+      return answer(200,existing.approved?{state:'approved',encrypted:existing.approved}:{state:'pending'});
+    }
+    if(req.method!=='POST'||url.pathname!=='/pair/start')return answer(404,{error:'Recurso indisponível.'});
+    if(!state.open)return answer(403,{error:'No PC, abra Configurações e clique em Parear celular.'});
+    if(existing||this.pairs.size>=12)return answer(429,{error:'Há solicitações pendentes. Abra o pareamento novamente no PC.'});
+    const encoded=url.searchParams.get('public');
+    if(!/^[A-Za-z0-9_-]{340,450}$/.test(encoded||''))return answer(400,{error:'Chave de pareamento inválida.'});
+    try{
+      const key=createPublicKey({key:Buffer.from(encoded,'base64url'),format:'der',type:'spki'});
+      if(key.asymmetricKeyType!=='rsa'||key.asymmetricKeyDetails.modulusLength!==2048)throw new Error();
+      const code=String(createHash('sha256').update(id+':'+encoded).digest().readUInt32BE()%1000000).padStart(6,'0');
+      this.pairs.set(id,{id,code,key,address,expires:this.pairUntil,approved:null});
+      return answer(200,{state:'pending'});
+    }catch{return answer(400,{error:'Chave de pareamento inválida.'});}
   }
   handle(req,res) {
     const answer=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
     if(!this.enabled||!privateAddress(req.socket.remoteAddress)||req.headers.origin||req.headers['sec-fetch-site'])return answer(403,{error:'Acesso reservado ao aplicativo pareado na rede local.'});
     if(!req.url.startsWith('/')||req.url.startsWith('//')||req.url.length>4096||req.headers['transfer-encoding']||Number(req.headers['content-length']||0)!==0)return answer(400,{error:'Comando inválido.'});
     let url;try{url=new URL(req.url,'http://localhost');}catch{return answer(400,{});}
+    if(url.pathname.startsWith('/pair/'))return this.pairRequest(req,url,answer);
     const list=req.method==='GET'?allowedGet:req.method==='POST'?allowedPost:null;
     if(!list?.has(url.pathname))return answer(404,{error:'Recurso indisponível no controle remoto.'});
     const time=req.headers['x-ptz-time'],nonce=req.headers['x-ptz-nonce'],sig=req.headers['x-ptz-signature'];

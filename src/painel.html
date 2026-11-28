@@ -533,11 +533,13 @@ section{background:var(--surface);border-color:var(--border);box-shadow:5px 7px 
       <p id="remoteState" role="status">Acesso desativado.</p>
       <div class="modes" style="margin:14px 0"><button type="button" id="remoteToggle">Ativar acesso pelo celular</button><button type="button" id="remoteRotate" hidden>Trocar chave</button></div>
       <div id="remoteInstructions" hidden>
+        <button type="button" id="remotePair">Parear celular</button>
+        <p id="remotePairStatus" role="status"></p>
+        <div id="remotePairRequests" class="modes"></div>
         <label>IP deste computador<input id="remoteAddresses" readonly autocomplete="off"></label>
         <label>Porta<input id="remotePort" readonly></label>
         <label>Chave de conexão<input id="remoteKey" readonly autocomplete="off" style="font-family:monospace;font-size:12px;user-select:text"></label>
-        <p>No Android, abra Configurações → Conectar ao computador. Informe este IP, porta e chave. Cada comando é autenticado; a chave não é enviada pela rede.</p>
-        <p>Se o Windows bloquear a conexão, permita o PTZ Vision (node.exe desta instalação) somente na rede privada. O vídeo USB permanece no OBS.</p>
+        <p>No Android, use <strong>Buscar computadores na rede</strong>. Confira se o número mostrado no celular coincide com o pedido neste painel antes de autorizar. IP, porta e chave continuam disponíveis para conexão manual.</p>
       </div>
     </div>
 <div id="updatesPanel" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border,var(--line))">
@@ -1771,6 +1773,44 @@ try{const r=await fetch('/remote'+(action?'?'+action:''),{method:action?'POST':'
 $('#remoteState').textContent=d.error||(enabled?'Acesso ativo na rede local.':'Acesso desativado.');$('#remoteInstructions').hidden=!enabled;$('#remoteRotate').hidden=!enabled;$('#remoteToggle').textContent=enabled?'Desativar acesso pelo celular':'Ativar acesso pelo celular';$('#remoteAddresses').value=(d.addresses||[]).join(' ou ')||'Conecte este PC à rede local';$('#remotePort').value=d.port||8759;$('#remoteKey').value=d.key||'';
 }catch(e){$('#remoteState').textContent=e.message;}finally{busy=false;$('#remoteToggle').disabled=false;$('#remoteRotate').disabled=false;}}
 $('#remoteToggle').onclick=()=>show(enabled?'disable':'enable');$('#remoteRotate').onclick=()=>show('rotate');show();})();
+</script>
+
+<script>
+(()=>{
+ const button=document.querySelector('#remotePair'),status=document.querySelector('#remotePairStatus'),list=document.querySelector('#remotePairRequests');
+ let timer,previous;
+ async function pair(path,method='GET'){
+  const response=await fetch(path,{method});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Não foi possível parear.');
+  return data;
+ }
+ function render(data){
+  const entries=JSON.stringify(data.requests);
+  if(entries!==previous){
+   previous=entries;
+   list.replaceChildren(...data.requests.map(({id,code})=>{
+    const approve=document.createElement('button');
+    approve.type='button';approve.textContent='Autorizar '+code;
+    approve.onclick=async()=>{
+     approve.disabled=true;
+     try{render(await pair('/remote/pair?approve='+id,'POST'));status.textContent='Celular autorizado.';}
+     catch(error){status.textContent=error.message;approve.disabled=false;}
+    };
+    return approve;
+   }));
+  }
+  status.textContent=data.open?'Pareamento aberto por até dois minutos. Compare o número no celular antes de autorizar.':'Pareamento encerrado.';
+  if(data.open)timer=setTimeout(refresh,1000);
+ }
+ async function refresh(){try{render(await pair('/remote/pair'));}catch(error){status.textContent=error.message;}}
+ button.onclick=async()=>{
+  clearTimeout(timer);button.disabled=true;
+  try{render(await pair('/remote/pair','POST'));}
+  catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+ };
+})();
 </script>
 
 <script>

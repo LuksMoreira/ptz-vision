@@ -1,6 +1,8 @@
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.9.3 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.3).
+**Versão atual:** [PTZ Vision 1.9.4 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.4).
+
+Para conectar o Android sem digitar a chave, abra **Parear celular** no PC, use **Buscar computadores na rede** no Android e autorize no PC o número exibido no celular.
 
 No Android, a aba **Controladora** tem preview, Pan/Tilt, Zoom, foco, tracking e seis presets. No modo **Conectar ao computador**, o celular recebe a fonte da aba Live ou o vídeo ONVIF. Para vídeo de uma câmera USB ou cena do OBS, inicie a **Câmera virtual do OBS**. Na conexão direta, o app tenta RTSP e pode usar imagens ONVIF quando o RTSP falha.
 

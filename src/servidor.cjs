@@ -292,6 +292,19 @@ const server = http.createServer(async (req, res) => {
     if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin))return json(403,{});
     await remoteReady;return json(200,remoteControl.public());
   }
+  if(req.url.startsWith('/remote/pair')){
+    if((req.headers.origin&&req.headers.origin!==origin)||req.headers['sec-fetch-site']==='cross-site')return json(403,{});
+    await remoteReady;
+    if(req.method==='GET'&&req.url==='/remote/pair')return json(200,remoteControl.pairingState());
+    if(req.method==='POST'&&req.headers.origin===origin){
+      try{
+        if(req.url==='/remote/pair')return json(200,remoteControl.openPairing());
+        const match=/^\/remote\/pair\?approve=([a-f0-9]{32})$/.exec(req.url);
+        if(match)return json(200,remoteControl.approvePair(match[1]));
+      }catch(error){return json(409,{error:error.message});}
+    }
+    return json(404,{});
+  }
   if(req.method==='POST'&&req.headers.origin===origin&&/^\/remote\?(enable|disable|rotate)$/.test(req.url)){
     try{
       await remoteReady;
