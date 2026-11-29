@@ -6,7 +6,7 @@ param(
     [string]$DesktopSdk,
     [string]$WebViewBootstrapper,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$SetupVersion = '1.9.11'
+    [string]$SetupVersion = '1.9.12'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

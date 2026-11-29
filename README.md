@@ -179,3 +179,6 @@ Padrão da Controladora: Tracking/Zoom à esquerda, Preview/Presets/Foco no cent
 ## Windows 1.9.11 — computador controlando outro computador
 No PC ligado à câmera, selecione a câmera USB, serial ou IP e ative Configurações → Acesso por celular ou outro computador. No PC controlador, selecione Outro computador · PTZ Vision e informe o IPv4 privado do destino, porta (normalmente 8759) e chave de 64 caracteres. Salve a conexão; chave vazia mantém a salva para o mesmo IP/porta. Ambos precisam estar na mesma rede privada e com o serviço aberto. Configure o firewall privado do PC de destino se necessário.
 Controles, Live, Controladora e OBS encaminham pan/tilt, zoom, parada, foco, tracking e presets conforme as capacidades da câmera do PC de destino. Presets ficam no destino. A chave é criptografada com DPAPI e não entra nos perfis da interface. O destino valida assinatura HMAC, horário e nonce. Conexões encadeadas entre PCs não são aceitas. O vídeo é configurado separadamente por URL de rede na aba Live; esta conexão transporta comandos.
+
+### Windows 1.9.12
+A chave do outro computador é descriptografada uma vez por conexão e mantida apenas na memória do serviço; os comandos seguintes não iniciam um processo de descriptografia, reduzindo a latência. O arquivo de credenciais continua criptografado com DPAPI.
