@@ -121,7 +121,38 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
 @media(max-width:540px){.topbar{flex-wrap:wrap;gap:10px}.brand strong{font-size:20px}.tools{margin-left:0;width:100%;justify-content:flex-end;gap:8px}.tools button{width:44px;min-height:44px}.connection{top:110px;max-width:60%}.video-state{top:126px}.video-hint{top:39%}.brand .brand-icon{width:30px!important;height:30px!important}}
 </style>
 <link rel="stylesheet" href="/layout-editor.css">
-</head>
+<style>
+/* Responsive controls: all dimensions include padding and touch targets. */
+*,*::before,*::after{box-sizing:border-box}
+button,input,select{max-width:100%}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{min-height:44px;touch-action:none}
+[data-axis],[data-focus-dir],.joystick,.zoom-joystick,.stick,.zoom-stick{touch-action:none;user-select:none;-webkit-user-select:none}
+.preview-options{position:absolute;right:8px;top:8px;z-index:4;width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--hud,var(--surface));color:var(--ink);border:1px solid var(--border);border-radius:10px;font-size:19px}
+
+.topbar{flex-wrap:wrap;gap:8px}.topbar .tools{flex-wrap:wrap}.connection{min-width:0;overflow:hidden}
+#mobileController{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;align-content:start;align-items:stretch;overflow:auto;overscroll-behavior:contain;padding-bottom:8px}
+#mobileController .controller-controls{display:contents}
+#mobileController .mobile-preview{grid-column:1/-1;min-height:160px;height:var(--mobile-preview-height,clamp(160px,36vh,360px));width:100%}
+#mobileController .controller-card{align-content:stretch;grid-template-rows:auto;min-width:0;min-height:0;padding:10px}
+#mobileController .controller-card :is(button,input,select){min-height:44px}
+#mobileController .controller-card label{align-self:end}
+#mobileController .stick{width:var(--mobile-stick-size,clamp(90px,18vw,180px))!important;height:var(--mobile-stick-size,clamp(90px,18vw,180px))!important;max-width:100%}
+#mobileController .zoom-stick{height:var(--mobile-stick-size,clamp(90px,18vw,180px))!important}
+#mobileController .preview-options{top:8px;bottom:auto;width:44px;min-height:44px;padding:0}
+.mobile-layout-editor{position:fixed;inset:12px 12px auto auto;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;z-index:90;margin:0;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);pointer-events:auto}
+.mobile-layout-editor label{display:grid;gap:6px;margin:12px 0}.mobile-layout-editor select{min-height:44px;width:100%}.mobile-layout-editor .editor-actions{display:flex;flex-wrap:wrap;gap:8px}.mobile-layout-editor button{flex:1}
+@media(min-width:900px){#mobileController{grid-template-columns:repeat(4,minmax(0,1fr))}#mobileController .mobile-preview{grid-column:span 4}}
+@media(max-width:380px){#mobileController{gap:6px;inset-inline:6px}.controller-slot-actions{grid-template-columns:1fr}.topbar .brand strong{font-size:16px}}
+</style><style>
+#mobileController .controller-card{align-content:start;gap:8px;overflow:hidden}
+#mobileController .controller-card label{align-self:auto;margin:0}
+#mobileController input[type=range]{display:block;min-height:44px;height:44px;margin:0;width:100%}
+.controller-on .topbar .connection{position:static;max-width:100%;order:2}
+.controller-on .topbar .tools{margin-left:auto}
+#mobileController{grid-auto-flow:dense;grid-auto-rows:max-content}
+</style></head>
 <body>
 <main class="hud" aria-label="Preview e controles da câmera">
  <header class="topbar">
@@ -141,7 +172,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  <section id="mobileController" aria-label="Controladora" hidden>
   <div class="mobile-preview" id="controllerVideoStage">
    <p id="controllerVideoStatus" role="status">Sem vídeo</p>
-   <button id="controllerConnectPreview" type="button">Conectar vídeo</button>
+   <button id="controllerConnectPreview" type="button" hidden>Conectar vídeo</button><button id="mobileVideoOptions" class="preview-options" type="button" aria-label="Opções do vídeo" title="Opções do vídeo">⚙</button>
   </div>
   <div class="controller-controls">
    <section class="controller-card"><h2>Zoom</h2><div id="controllerZoomHome"></div><label>Velocidade do zoom<input id="controllerZoomSpeed" type="range" min="1" max="7" value="4"></label></section>
@@ -360,7 +391,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
   $('#mobileController').hidden=!enabled;
   $('#mobileControllerTab').setAttribute('aria-pressed',enabled);
   $('#mobileLiveTab').setAttribute('aria-pressed',!enabled);
-  $('#openLayout').disabled=enabled;
+  $('#openLayout').disabled=false;
   for(const {element,anchor,target} of controllerAssets){
    if(enabled)target.append(element);else anchor.after(element);
   }
@@ -371,6 +402,8 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  $('#mobileControllerTab').onclick=()=>setControllerView(true);
  $('#controllerFocus').onclick=()=>openSheet('focusSheet',$('#controllerFocus'));
  window.addEventListener('resize',fitControllerPreview);
+ window.addEventListener('ptz:controller-layout',fitControllerPreview);
+ $('#mobileController').addEventListener('scroll',fitControllerPreview,{passive:true});
  new ResizeObserver(fitControllerPreview).observe($('.topbar'));
  let selectedControllerSlot=null,controllerSlots=[];
  const slotButtons=Array.from({length:6},(_,index)=>{
@@ -522,7 +555,7 @@ button{transition:background 150ms ease,color 150ms ease,border-color 150ms ease
  function focusMove(){if(!focusHeld)return;request('/move?axis=focus&direction='+focusHeld+'&speed=3',true).catch(error=>{toast(error.message);stopAll();});}
  $$('[data-focus-dir]').forEach(b=>{b.onpointerdown=e=>{if(b.disabled||focusHeld)return;b.setPointerCapture(e.pointerId);focusHeld=b.dataset.focusDir;focusMove();focusHeartbeat=setInterval(focusMove,600);};for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>{if(focusHeld)stopAll();});});
  window.ptzControlLayout=window.createControlLayout({stage:$('.hud'),targets:{pan:$('.pan-zone'),zoom:$('.zoom-zone')},release:stopAll,topReserve:()=>120,baseSize:g=>g.w<=540?138:g.h<=480?136:g.w<=700?166:Math.max(160,Math.min(212,g.w*.2)),storage:{read:()=>PtzAndroid.controlLayoutRead(),write:value=>{if(PtzAndroid.controlLayoutWrite(value)===false)throw new Error("Falha ao salvar layout.");}}});
- $('#openLayout').onclick=()=>window.ptzControlLayout.open();
+ $('#openLayout').onclick=()=>controllerVisible ? window.openControllerLayout() : window.ptzControlLayout.open();
  const previousBack=window.ptzBack;window.ptzBack=()=>{if(window.ptzControlLayout.editing){window.ptzControlLayout.cancel();return true;}if(sheet)return previousBack();if(controllerVisible){setControllerView(false);return true;}return previousBack();};
  (async()=>{try{const data=await request('/settings');setConnection(data);if(!data.configured)openSheet('settingsSheet',$('#openSettings'));else if(connection.streamUrl||['pc','onvif'].includes(connection.mode))PtzAndroid.previewStart();await refresh();}catch(error){toast(error.message);}})();
 </script>
@@ -550,3 +583,36 @@ call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
 </script>
 
 
+<script>
+(()=>{
+ const stage=document.querySelector('#mobileController');
+ const cards=[stage.querySelector('.mobile-preview'),...stage.querySelectorAll('.controller-card')];
+ const names=['Preview','Zoom','Pan / Tilt','Presets','Foco e tracking'];
+ cards.forEach((el,i)=>el.dataset.mobileBlock=String(i));
+ const key='ptz-mobile-controller-layout-v1';let saved={},draft=null;
+ try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+ const orientation=()=>innerWidth>innerHeight?'landscape':'portrait';
+ const defaults=()=>({order:[0,1,2,3,4],wide:[],size:140,preview:240});
+ function valid(value){const d=defaults();if(!value)return d;return {order:Array.isArray(value.order)&&value.order.length===5&&new Set(value.order).size===5&&value.order.every(n=>Number.isInteger(n)&&n>=0&&n<5)?value.order:d.order,wide:Array.isArray(value.wide)?value.wide.filter(n=>n>0&&n<5):[],size:Math.min(220,Math.max(80,Number(value.size)||140)),preview:Math.min(600,Math.max(120,Number(value.preview)||240))}}
+ const editor=document.createElement('dialog');editor.className='mobile-layout-editor';editor.setAttribute('aria-label','Personalizar Controladora');
+ editor.innerHTML='<h2>Personalizar Controladora</h2><label>Bloco<select data-field="block"></select></label><div class="editor-actions"><button data-action="up">↑ Antes</button><button data-action="down">↓ Depois</button></div><label><span>Largura completa</span><input data-field="wide" type="checkbox"></label><label>Tamanho dos joysticks<input data-field="size" type="range" min="80" max="220"></label><label>Altura do preview<input data-field="preview" type="range" min="120" max="600"></label><div class="editor-actions"><button data-action="reset">Padrão</button><button data-action="cancel">Cancelar</button><button data-action="save">Salvar</button></div><p role="status"></p>';
+ document.body.append(editor);const field=n=>editor.querySelector('[data-field='+n+']');
+ names.forEach((name,i)=>field('block').add(new Option(name,String(i))));
+ let editingOrientation='';
+ function apply(){const value=valid(draft||saved[orientation()]);cards.forEach((card,i)=>{card.style.order=value.order.indexOf(i);card.style.gridColumn=i===0?'1 / -1':value.wide.includes(i)?'1 / -1':''});stage.style.setProperty('--mobile-stick-size',Math.min(value.size,Math.max(80,(stage.clientWidth-52)/2))+'px');stage.style.setProperty('--mobile-preview-height',Math.min(value.preview,innerHeight*.6)+'px');window.dispatchEvent(new Event('ptz:controller-layout'))}
+ function fill(){field('wide').checked=draft.wide.includes(Number(field('block').value));field('wide').disabled=field('block').value==='0';field('size').value=draft.size;field('preview').value=draft.preview}
+ window.openControllerLayout=()=>{document.querySelector('#stop').click();editingOrientation=orientation();draft=valid(saved[editingOrientation]);fill();editor.showModal();apply()};
+ field('block').onchange=fill;
+ field('wide').onchange=()=>{const i=Number(field('block').value);draft.wide=draft.wide.filter(n=>n!==i);if(field('wide').checked)draft.wide.push(i);apply()};
+ for(const n of ['size','preview'])field(n).oninput=()=>{draft[n]=Number(field(n).value);apply()};
+ for(const action of ['up','down'])editor.querySelector('[data-action='+action+']').onclick=()=>{const i=draft.order.indexOf(Number(field('block').value)),j=i+(action==='up'?-1:1);if(j<0||j>=5)return;[draft.order[i],draft.order[j]]=[draft.order[j],draft.order[i]];apply()};
+ function cancel(){draft=null;editor.close();apply()}
+ editor.querySelector('[data-action=cancel]').onclick=cancel;editor.addEventListener('cancel',e=>{e.preventDefault();cancel()});
+ editor.querySelector('[data-action=reset]').onclick=()=>{draft=defaults();fill();apply()};
+ editor.querySelector('[data-action=save]').onclick=()=>{try{saved[editingOrientation]=valid(draft);localStorage.setItem(key,JSON.stringify(saved));draft=null;editor.close();apply()}catch{editor.querySelector('[role=status]').textContent='Não foi possível salvar. Tente novamente.'}};
+ document.querySelector('#mobileVideoOptions').onclick=()=>document.querySelector('#openSettings').click();
+ window.addEventListener('resize',()=>{if(editor.open)cancel();else apply()});
+ new ResizeObserver(()=>{if(!stage.hidden)apply()}).observe(stage);
+ apply();
+})();
+</script>
