@@ -322,7 +322,7 @@ input[type=range]{min-height:44px;touch-action:none}
 #controllerDeck [data-controller-block=preview]{padding:0;min-height:180px}
 [data-controller-block=preview]>h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
 .controller-preview-stage{border-radius:inherit;min-height:180px;height:100%;width:100%}
-.controller-preview-stage p{padding:44px 12px}
+.controller-preview-stage p{padding:8px 48px 8px 12px;margin:0;font-size:.8rem}
 .controller-preview-actions[popover]{position:fixed;inset:60px 12px auto auto;margin:0;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink)}
 .controller-preview-actions:not(:popover-open){display:none}
 .controller-preview-actions:popover-open{display:grid;gap:8px}
@@ -346,6 +346,15 @@ input[type=range]{min-height:44px;touch-action:none}
  #controllerDeck [data-controller-block=preview]{padding:0;min-height:160px}
 }
 @media(pointer:coarse){.controller-settings-trigger{width:44px;height:44px;z-index:2}#controllerDeck [data-controller-block]:not([data-controller-block=preview]) h2{padding-inline:32px}}
+</style><style>
+#controllerDeck{height:auto!important;min-height:var(--deck-height,0px)}
+#controllerDeck .controller-column{min-height:0}
+#controllerDeck [data-controller-block]{min-height:var(--custom-block-height,0px)}
+#controllerView{min-width:0;max-width:100%;overflow-x:hidden}
+#controllerView:fullscreen,#controllerView.is-expanded{height:100dvh;max-height:100dvh;overflow:auto;padding-bottom:12px}
+@media(min-width:981px){#controllerDeck{grid-template-rows:auto}#controllerDeck .controller-column:nth-child(1){grid-template-rows:auto minmax(220px,1fr)}#controllerDeck .controller-column:nth-child(2){grid-template-rows:minmax(80px,1fr) auto auto}#controllerDeck [data-controller-block=preview],#controllerDeck .controller-preview-stage{min-height:80px}#controllerDeck [data-controller-block=preview]{max-height:none}}
+@media(min-width:981px) and (max-height:760px){#controllerDeck [data-controller-block]{padding:8px}#controllerDeck [data-controller-block=preview]{padding:0}#controllerDeck h2{font-size:1rem;margin-bottom:6px}#controllerFocus{gap:4px}#controllerPresets{gap:4px;margin-bottom:4px}#controllerDeck :is(#controllerPan,#controllerZoom){gap:4px}#controllerDeck label{margin-block:0}#controllerPanWorkspace,#controllerZoomWorkspace{min-height:112px}}
+@media(max-width:980px){#controllerDeck{min-height:0}#controllerView:fullscreen #controllerDeck,#controllerView.is-expanded #controllerDeck{min-height:0}}
 </style><main>
   <header>
     <h1><svg xmlns="http://www.w3.org/2000/svg" class="brand-icon" aria-hidden="true" viewBox="0 0 512 512"><defs><linearGradient id="main-bg" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#354158"/><stop offset="1" stop-color="#202736"/></linearGradient><linearGradient id="main-signal" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#5be4ff"/><stop offset=".46" stop-color="#3abaff"/><stop offset="1" stop-color="#4274ff"/></linearGradient><radialGradient id="main-glass" cx=".3" cy=".22" r=".85"><stop stop-color="#63dafa"/><stop offset=".45" stop-color="#348bfa"/><stop offset="1" stop-color="#3056d3"/></radialGradient><linearGradient id="main-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff" stop-opacity=".35"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".03"/><stop offset="1" stop-color="#090f20" stop-opacity=".4"/></linearGradient><filter id="main-lift" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#0c1227" flood-opacity=".65"/></filter><filter id="main-lens"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#0c152b" flood-opacity=".5"/></filter></defs><rect x="3" y="3" width="506" height="506" rx="112" fill="url(#main-bg)"/><rect x="5" y="5" width="502" height="502" rx="110" fill="none" stroke="url(#main-edge)" stroke-width="3"/><g filter="url(#main-lift)" fill="none" stroke="url(#main-signal)" stroke-width="23" stroke-linecap="round"><path d="M128 207v-23c0-31 25-56 56-56h144c31 0 56 25 56 56v23M128 305v23c0 31 25 56 56 56h144c31 0 56-25 56-56v-23"/></g><circle cx="256" cy="256" r="52" fill="none" stroke="url(#main-signal)" stroke-width="23" filter="url(#main-lift)"/></svg><span>PTZ<span class="brand-vision">vision</span></span></h1><button type="button" class="theme-toggle" aria-pressed="false">Tema claro</button>
@@ -607,6 +616,7 @@ input[type=range]{min-height:44px;touch-action:none}
     <span class="status" id="status">Consultando câmera…</span>
   </footer>
 </main>
+<script src="/axis-magnet.js"></script>
 <script src="/layout-editor.js"></script>
 <script src="/live-ui.js"></script>
 <script>
@@ -740,7 +750,7 @@ input[type=range]{min-height:44px;touch-action:none}
     joystickKeys.clear();
     joystickVector.x = joystickVector.y = joystickVector.z = 0;
     for (const stick of joystickSticks) {
-      stick.pointer = null;
+      stick.pointer = null; stick.magnet.reset(); delete stick.element.dataset.magnet;
       stick.element.removeAttribute('data-joystick-held');
       stick.thumb.style.transform = 'translate(0px,0px)';
     }
@@ -749,7 +759,7 @@ input[type=range]{min-height:44px;touch-action:none}
   }
   function attachJoystick(selector, kind) {
     const element = document.querySelector(selector), thumb = element.querySelector('.thumb');
-    const stick = {element,thumb,pointer:null}; joystickSticks.push(stick);
+    const stick = {element,thumb,pointer:null,magnet:PTZMagnet.create()}; joystickSticks.push(stick);
     function update(event) {
       if (event.pointerId !== stick.pointer) return;
       const rect = element.getBoundingClientRect();
@@ -758,6 +768,7 @@ input[type=range]{min-height:44px;touch-action:none}
       let dy = event.clientY - rect.top - rect.height/2;
       if (kind === 'pan') { const length = Math.hypot(dx,dy); if (length > radius) { dx *= radius/length; dy *= radius/length; } }
       else dy = Math.max(-radius,Math.min(radius,dy));
+      if(kind==='pan'){const v=stick.magnet.apply(dx/radius,dy/radius);dx=v.x*radius;dy=v.y*radius;if(v.axis)element.dataset.magnet=v.axis;else delete element.dataset.magnet;}
       thumb.style.transform = `translate(${dx}px,${dy}px)`;
       const value = n => Math.abs(n) < .12 ? 0 : Math.sign(n) * (Math.abs(n) - .12) / .88;
       if (kind === 'pan') {
@@ -786,6 +797,7 @@ input[type=range]{min-height:44px;touch-action:none}
     }
     element.onpointerup = element.onpointercancel = element.onlostpointercapture = end;
   }
+  window.addEventListener('ptz:magnetism',()=>releaseJoysticks());
   attachJoystick('#panStick','pan'); attachJoystick('#zoomStick','zoom');
   setInterval(() => { if (joystickActive()) { joystickDirty = true; sendJoystick(); } },400);
   function renderCompactTracking() {
@@ -1202,12 +1214,12 @@ input[type=range]{min-height:44px;touch-action:none}
     const profileName = get('controllerProfileName');
     const remove = get('controllerProfileRemove');
     const storageKey = 'ptzVision.controller.v1';
-    const defaults = {zoom:[0,1,190],presets:[1,1,0],focus:[1,2,0],tracking:[1,3,0],pan:[2,1,190]};
+    const defaults = {tracking:[0,1,0],zoom:[0,2,190],presets:[1,2,0],focus:[1,3,0],pan:[2,1,190]};
     let stored;
     try { stored = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { stored = {}; }
     let profiles = Array.isArray(stored.profiles) ? stored.profiles.filter(p => p && typeof p.name === 'string' && p.connection?.mode in protocolNames) : [];
-    let layout = stored.layout || {};
-    let tileLayout = stored.tileLayout || null;
+    let layout = stored.layoutSchema===2 ? stored.layout || {} : {};
+    let tileLayout = stored.layoutSchema===2 ? stored.tileLayout || null : null;
     let panSize = stored.panSize;
     let faderSize = stored.faderSize || {};
     let panPosition = stored.panPosition || {x:.5,y:0};
@@ -1226,7 +1238,7 @@ input[type=range]{min-height:44px;touch-action:none}
     messageObserver.observe(message,{childList:true,characterData:true,subtree:true});
 
     function persist() {
-      try { localStorage.setItem(storageKey,JSON.stringify({profiles,layout,tileLayout,faderSize,panPosition,panSize})); }
+      try { localStorage.setItem(storageKey,JSON.stringify({layoutSchema:2,profiles,layout,tileLayout,faderSize,panPosition,panSize})); }
       catch { notice.textContent = 'Não foi possível guardar as preferências neste perfil do Windows.'; }
     }
     function renderProfiles() {
@@ -1438,11 +1450,11 @@ input[type=range]{min-height:44px;touch-action:none}
     }
     function buildTiles(legacy) {
       const groups=defaultTiles(legacy);
-      groups[0].unshift('preview');
+      groups[1].unshift('preview');
       return {groups,widths:[1,1,1],heights:groups.map(group=>group.map(()=>1)),
-        narrow:groups.flat().sort((a,b)=>(legacy?.[a]?.narrowOrder??Infinity)-(legacy?.[b]?.narrowOrder??Infinity))};
+        narrow:['preview','zoom','pan','tracking','presets','focus']};
     }
-    tileLayout ||= buildTiles(stored.freeLayout);
+    tileLayout ||= buildTiles();
     if (!tileLayout.groups.some(group=>group.includes('preview'))) {
       tileLayout.groups[0].unshift('preview');
       tileLayout.heights[0].unshift(1);
@@ -1534,9 +1546,7 @@ input[type=range]{min-height:44px;touch-action:none}
     function applyDeckHeight() {
       if (view.hidden) return;
       const area=deck.getBoundingClientRect();
-      const expanded=document.fullscreenElement===view || view.classList.contains('is-expanded');
-      const top=expanded ? area.top+view.scrollTop : area.top+window.scrollY;
-      deck.style.setProperty('--deck-height',Math.max(560,innerHeight-top-24)+'px');
+      deck.style.setProperty('--deck-height',Math.max(0,(window.visualViewport?.height || innerHeight)-area.top-16)+'px');
     }
     const zoomWorkspace=get('controllerZoomWorkspace');
     const zoomStick=get('zoomStick');
@@ -1900,4 +1910,6 @@ call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
  dialog.querySelector('[data-save]').onclick=()=>{try{saved[profile()]||={};saved[profile()][selected.dataset.controllerBlock]=draft;localStorage.setItem(key,JSON.stringify(saved));close()}catch{dialog.querySelector('[role=status]').textContent='Não foi possível salvar.'}};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});window.addEventListener('resize',()=>{if(dialog.open)close();else apply()});apply();
 })();
-</script>
+</script><style>@media(min-width:981px) and (max-height:760px){#controllerPresets button{min-height:44px;padding:2px 4px;font-size:.85rem;line-height:1.15}#controllerDeck .controller-preset-actions button{padding:4px;font-size:.85rem}#controllerDeck .controller-preview-stage{min-height:72px}#controllerDeck [data-controller-block=preview]{min-height:72px}}</style>
+
+<style>#controllerView:fullscreen [data-controller-block],#controllerView.is-expanded [data-controller-block]{--custom-block-height:0px!important}</style>

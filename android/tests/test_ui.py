@@ -25,7 +25,7 @@ with sync_playwright() as p:
  ''')
  def resource(route):
   name=route.request.url.rsplit('/',1)[-1]
-  if name in ['layout-editor.js','layout-editor.css']:route.fulfill(status=200,content_type='text/javascript' if name.endswith('.js') else 'text/css',body=(root/'assets'/name).read_text('utf-8'))
+  if name in ['axis-magnet.js','layout-editor.js','layout-editor.css']:route.fulfill(status=200,content_type='text/javascript' if name.endswith('.js') else 'text/css',body=(root/'assets'/name).read_text('utf-8'))
   else:route.fulfill(status=200,content_type='text/html',body=panel)
  page.route('https://ptzvision.local/**',resource)
  page.goto('https://ptzvision.local/');page.wait_for_timeout(250)

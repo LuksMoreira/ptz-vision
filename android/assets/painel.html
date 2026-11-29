@@ -178,7 +178,7 @@ input[type=range]{min-height:44px;touch-action:none}
    <section class="controller-card"><h2>Zoom</h2><div id="controllerZoomHome"></div><label>Velocidade do zoom<input id="controllerZoomSpeed" type="range" min="1" max="7" value="4"></label></section>
    <section class="controller-card"><h2>Pan / Tilt</h2><div id="controllerPanHome"></div><label>Velocidade Pan/Tilt<input id="controllerPanSpeed" type="range" min="1" max="18" value="9"></label></section>
    <section class="controller-card"><h2>Presets</h2><div class="controller-slots" id="controllerSlots"></div><div class="controller-slot-actions"><button id="controllerSave" type="button" disabled>Salvar posição</button><button id="controllerRecall" type="button" disabled>Chamar preset</button></div></section>
-   <section class="controller-card"><h2>Foco e tracking</h2><button id="controllerFocus" type="button">Foco</button><div id="controllerTrackingHome"></div><div id="controllerStopHome"></div></section>
+   <section class="controller-card"><h2>Foco</h2><button id="controllerFocus" type="button">Foco</button></section><section class="controller-card"><h2>Tracking</h2><div id="controllerTrackingHome"></div><div id="controllerStopHome"></div></section>
   </div>
  </section>
  <div class="video-state" id="videoState" data-state="idle"><i class="dot"></i><span id="videoLabel">SEM VÍDEO</span></div>
@@ -244,6 +244,7 @@ input[type=range]{min-height:44px;touch-action:none}
 </div>
 <div class="sheet" id="presetsSheet" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="presetsTitle"><div class="panel-head"><h2 id="presetsTitle">Presets de posição</h2><button data-close aria-label="Fechar presets">×</button></div><form id="presetForm"><div class="field"><label for="presetName">Nome da posição</label><input id="presetName" maxlength="60" required></div><button class="primary" type="submit">Salvar posição</button></form><ul id="presetList" class="preset-list"></ul><p id="presetMessage" class="help" role="status"></p></section></div>
 <div class="sheet" id="focusSheet" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="focusTitle"><div class="panel-head"><h2 id="focusTitle">Foco da câmera</h2><button data-close aria-label="Fechar foco">×</button></div><div class="focus-row"><button data-focus="auto">Automático</button><button data-focus="manual">Manual</button></div><div class="focus-row"><button data-focus-dir="near" disabled>Mais perto · segure</button><button data-focus-dir="far" disabled>Mais longe · segure</button></div><p class="help" id="focusHint">Depende do suporte de foco do protocolo VISCA.</p></section></div>
+<script src="/axis-magnet.js"></script>
 <script src="/layout-editor.js"></script>
 <script>
  'use strict';
@@ -288,7 +289,7 @@ input[type=range]{min-height:44px;touch-action:none}
  function changed(){dirty=true;flushMotion();}
  setInterval(()=>{if(activeMotion()){dirty=true;flushMotion();}},400);
  let focusHeld=null,focusHeartbeat=null;
- function resetThumbs(){for(const stick of sticks){stick.pointer=null;stick.el.removeAttribute('data-held');stick.knob.style.transform='translate(0px,0px)';}$('#zoomStick').setAttribute('aria-valuenow','0');}
+ function resetThumbs(){for(const stick of sticks){stick.pointer=null;stick.magnet.reset();delete stick.el.dataset.magnet;stick.el.removeAttribute('data-held');stick.knob.style.transform='translate(0px,0px)';}$('#zoomStick').setAttribute('aria-valuenow','0');}
  async function stopAll(){
   motionVersion++;vector.x=vector.y=vector.z=0;dirty=true;resetThumbs();keyboard.clear();focusHeld=null;clearInterval(focusHeartbeat);
   if(!stopPromise){stopPromise=request('/stop',true).catch(error=>toast(error.message)).finally(()=>{stopPromise=null;if(dirty)flushMotion();});}
@@ -296,12 +297,13 @@ input[type=range]{min-height:44px;touch-action:none}
  }
  const sticks=[];
  function makeStick(selector,kind){
-  const el=$(selector),knob=el.querySelector('.knob');const stick={el,knob,kind,pointer:null};sticks.push(stick);
+  const el=$(selector),knob=el.querySelector('.knob');const stick={el,knob,kind,pointer:null,magnet:PTZMagnet.create()};sticks.push(stick);
   function update(event){
    if(stick.pointer!==event.pointerId)return;
    const rect=el.getBoundingClientRect(),radius=kind==='pan'?(rect.width-knob.offsetWidth)/2-10:(rect.height-knob.offsetHeight)/2-12;
    let dx=kind==='pan'?event.clientX-(rect.left+rect.width/2):0,dy=event.clientY-(rect.top+rect.height/2);
    if(kind==='pan'){const length=Math.hypot(dx,dy);if(length>radius){dx*=radius/length;dy*=radius/length;}}else dy=clamp(dy,-radius,radius);
+   if(kind==='pan'){const v=stick.magnet.apply(dx/radius,dy/radius);dx=v.x*radius;dy=v.y*radius;if(v.axis)el.dataset.magnet=v.axis;else delete el.dataset.magnet;}
    knob.style.transform=`translate(${dx}px,${dy}px)`;
    const remap=n=>Math.abs(n)<.12?0:Math.sign(n)*(Math.abs(n)-.12)/.88;
    if(kind==='pan'){vector.x=axes[0]?remap(dx/radius)*controllerPanScale():0;vector.y=axes[1]?remap(-dy/radius)*controllerPanScale():0;}
@@ -316,6 +318,7 @@ input[type=range]{min-height:44px;touch-action:none}
   el.addEventListener('pointerdown',e=>{if(e.button!==0||stick.pointer!==null||!touchEnabled(kind))return;e.preventDefault();stick.pointer=e.pointerId;el.setAttribute('data-held','');el.setPointerCapture(e.pointerId);update(e);});
   el.addEventListener('pointermove',update);for(const name of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(name,release);
  }
+ window.addEventListener('ptz:magnetism',()=>stopAll());
  makeStick('#panStick','pan');makeStick('#zoomStick','zoom');
  for(const axis of ['Pan','Zoom']){
   const live=$('#live'+axis+'Speed'),control=$('#controller'+axis+'Speed'),value=$('#live'+axis+'Value');
@@ -587,13 +590,13 @@ call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
 (()=>{
  const stage=document.querySelector('#mobileController');
  const cards=[stage.querySelector('.mobile-preview'),...stage.querySelectorAll('.controller-card')];
- const names=['Preview','Zoom','Pan / Tilt','Presets','Foco e tracking'];
+ const names=['Preview','Zoom','Pan / Tilt','Presets','Foco','Tracking'];
  cards.forEach((el,i)=>el.dataset.mobileBlock=String(i));
  const key='ptz-mobile-controller-layout-v1';let saved={},draft=null;
  try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
  const orientation=()=>innerWidth>innerHeight?'landscape':'portrait';
- const defaults=()=>({order:[0,1,2,3,4],wide:[],size:140,preview:240});
- function valid(value){const d=defaults();if(!value)return d;return {order:Array.isArray(value.order)&&value.order.length===5&&new Set(value.order).size===5&&value.order.every(n=>Number.isInteger(n)&&n>=0&&n<5)?value.order:d.order,wide:Array.isArray(value.wide)?value.wide.filter(n=>n>0&&n<5):[],size:Math.min(220,Math.max(80,Number(value.size)||140)),preview:Math.min(600,Math.max(120,Number(value.preview)||240))}}
+ const defaults=()=>({order:[0,1,2,5,3,4],wide:[],size:140,preview:240});
+ function valid(value){const d=defaults();if(!value)return d;return {order:Array.isArray(value.order)&&value.order.length===6&&new Set(value.order).size===6&&value.order.every(n=>Number.isInteger(n)&&n>=0&&n<6)?value.order:d.order,wide:Array.isArray(value.wide)?value.wide.filter(n=>n>0&&n<6):[],size:Math.min(220,Math.max(80,Number(value.size)||140)),preview:Math.min(600,Math.max(120,Number(value.preview)||240))}}
  const editor=document.createElement('dialog');editor.className='mobile-layout-editor';editor.setAttribute('aria-label','Personalizar Controladora');
  editor.innerHTML='<h2>Personalizar Controladora</h2><label>Bloco<select data-field="block"></select></label><div class="editor-actions"><button data-action="up">↑ Antes</button><button data-action="down">↓ Depois</button></div><label><span>Largura completa</span><input data-field="wide" type="checkbox"></label><label>Tamanho dos joysticks<input data-field="size" type="range" min="80" max="220"></label><label>Altura do preview<input data-field="preview" type="range" min="120" max="600"></label><div class="editor-actions"><button data-action="reset">Padrão</button><button data-action="cancel">Cancelar</button><button data-action="save">Salvar</button></div><p role="status"></p>';
  document.body.append(editor);const field=n=>editor.querySelector('[data-field='+n+']');
@@ -605,7 +608,7 @@ call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
  field('block').onchange=fill;
  field('wide').onchange=()=>{const i=Number(field('block').value);draft.wide=draft.wide.filter(n=>n!==i);if(field('wide').checked)draft.wide.push(i);apply()};
  for(const n of ['size','preview'])field(n).oninput=()=>{draft[n]=Number(field(n).value);apply()};
- for(const action of ['up','down'])editor.querySelector('[data-action='+action+']').onclick=()=>{const i=draft.order.indexOf(Number(field('block').value)),j=i+(action==='up'?-1:1);if(j<0||j>=5)return;[draft.order[i],draft.order[j]]=[draft.order[j],draft.order[i]];apply()};
+ for(const action of ['up','down'])editor.querySelector('[data-action='+action+']').onclick=()=>{const i=draft.order.indexOf(Number(field('block').value)),j=i+(action==='up'?-1:1);if(j<0||j>=6)return;[draft.order[i],draft.order[j]]=[draft.order[j],draft.order[i]];apply()};
  function cancel(){draft=null;editor.close();apply()}
  editor.querySelector('[data-action=cancel]').onclick=cancel;editor.addEventListener('cancel',e=>{e.preventDefault();cancel()});
  editor.querySelector('[data-action=reset]').onclick=()=>{draft=defaults();fill();apply()};

@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 if(r.getUrl().toString().equals("https://ptzvision.local/"))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("painel.html"));}catch(Exception ignored){}
-                if(r.getUrl().toString().equals("https://ptzvision.local/layout-editor.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.css"))try{
+                if(r.getUrl().toString().equals("https://ptzvision.local/axis-magnet.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.css"))try{
                     String name=r.getUrl().getLastPathSegment();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":"text/css","UTF-8",getAssets().open(name));
                 }catch(Exception ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));

@@ -17,7 +17,7 @@ jobs:
       - name: Instalar dependências de produção
         run: npm ci --omit=dev --ignore-scripts
       - name: Validar controles e preview
-        run: node --test tests/tracking.test.cjs tests/discovery.test.cjs tests/joystick.test.cjs tests/live.test.cjs tests/remote.test.cjs tests/updates.test.cjs
+        run: node --test tests/axis-magnet.test.cjs tests/tracking.test.cjs tests/discovery.test.cjs tests/joystick.test.cjs tests/live.test.cjs tests/remote.test.cjs tests/updates.test.cjs
       - name: Validar layouts e toque
         shell: pwsh
         run: |
@@ -25,6 +25,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar testes da interface.' }
           node tests/responsive-ui.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes da interface.' }
+          npm prune --omit=dev --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao limpar dependências de teste.' }
       - name: Compilar ponte USB e serial
         run: ./scripts/compilar-usb.cmd
       - name: Preparar Inno Setup
@@ -63,7 +65,7 @@ jobs:
           $androidVersion = [regex]::Match((Get-Content android/AndroidManifest.xml -Raw), 'android:versionName="([0-9.]+)"').Groups[1].Value
           $windowsVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $metadata = @{ windows=$windowsVersion; android=$androidVersion } | ConvertTo-Json -Compress
-          $notes = "Windows ${windowsVersion}: layouts responsivos, Controladora personalizável por toque e opções de vídeo em um ícone discreto. Android: o APK permanece $androidVersion; as correções de layout, buffer e tracking estão nos fontes e aguardam recompilação com a chave original de assinatura." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
+          $notes = "Windows ${windowsVersion}: magnetismo ajustável nos eixos dos joysticks, novo layout padrão da Controladora e correção de recorte em tela cheia. Android: o APK permanece $androidVersion; as correções de layout, buffer e tracking estão nos fontes e aguardam recompilação com a chave original de assinatura." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
           $existing = @(gh release view $env:PTZ_RELEASE_TAG --json assets --jq '.assets[].name' 2>$null)
           if ($LASTEXITCODE -ne 0) {
             gh release create $env:PTZ_RELEASE_TAG @assets --target $env:GITHUB_SHA --title "PTZ Vision $env:PTZ_RELEASE_TAG" --notes $notes

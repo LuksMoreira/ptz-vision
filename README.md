@@ -171,3 +171,7 @@ Preview desktop até 1920×1080/20 fps com JPEG de maior qualidade. Tracking Run
 
 ## Windows 1.9.9 — layouts e touchscreen
 Controladora responsiva, ajustes de altura e largura dos blocos, alvos de toque e preview com opções em um único ícone. O código Android inclui personalização da Controladora por orientação, ordem, largura dos blocos, tamanho dos joysticks e altura do preview. O APK Android continua 1.7.4 enquanto a chave original de assinatura não estiver disponível. Testes visuais e de toque: `node tests/responsive-ui.cjs` com Playwright instalado e Chrome (ou `PTZ_CHROME`).
+
+## Windows 1.9.10 — magnetismo e encaixe da Controladora
+Magnetismo de pan/tilt em Configurações: desligado, leve, médio (padrão) e forte. Pequenos desvios transversais são ignorados; um deslocamento maior libera diagonais, com histerese para evitar oscilações. Mouse e toque compartilham a mesma lógica em Controles, Live, Controladora e OBS. Zoom e teclado mantêm seus comandos originais.
+Padrão da Controladora: Tracking/Zoom à esquerda, Preview/Presets/Foco no centro e Pan/Tilt à direita. A migração reorganiza layouts legados; personalizações posteriores são mantidas. Em tela cheia, alturas mínimas personalizadas não forçam blocos além da área disponível. O código Android inclui magnetismo e os blocos Foco/Tracking separados; o APK permanece 1.7.4 até assinatura com a chave original.
