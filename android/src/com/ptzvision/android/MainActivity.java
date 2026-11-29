@@ -250,7 +250,7 @@ public final class MainActivity extends Activity {
     private void play(String source,int epoch){
         releasePlayer();ExoPlayer p=new ExoPlayer.Builder(this)
             .setRenderersFactory(new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
-            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(500,2000,250,500).build()).build();player=p;
+            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(150,600,100,150).build()).build();player=p;
         final boolean[] rendered={false};
         p.setVolume(0);p.setVideoSurface(surface);
         p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());

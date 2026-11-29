@@ -241,7 +241,13 @@ async function cgi(endpoint, target = connection.host) {
     const saved = await trackingCredentials;
     if (saved?.host === target) login = saved.login;
   }
-  if (!login) throw new Error('Configure PTZ_LOGIN para usar o rastreamento da câmera.');
+  if (!login) {
+    await liveReady;
+    const preview = liveProfile.value;
+    if (preview.url && new URL(preview.url).hostname === target && preview.username)
+      login = preview.username + ':' + (preview.secret ? await secret(preview.secret, true) : '');
+  }
+  login ||= process.env.PTZ_ONVIF_LOGIN || ':';
   const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
   const { stdout } = await run(curl, [
     '--silent', '--show-error', '--fail', '--max-time', '3', '--digest', '--user',
@@ -252,9 +258,7 @@ async function cgi(endpoint, target = connection.host) {
 
 async function trackingStatus(target) {
   const result = await cgi('param.cgi?get_aimode', target);
-  const mode = /^get_aimode=(\S+)/m.exec(result)?.[1];
-  if (!mode) throw new Error('A câmera não informou o modo de rastreamento');
-  return mode;
+  return require('./tracking.cjs').parseTracking(result);
 }
 
 async function move(axis, direction, speed) {
@@ -390,7 +394,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/status') {
       const { status, capabilities, tracking, failure } = await serialize(async () => {
         const status = settings();
-        const tracking = connection.runpu ? trackingStatus(connection.host).catch(() => null) : null;
+        const selected = connection;
+        const tracking = selected.host ? trackingStatus(selected.host).then(mode => {
+          if (connection === selected) connection.runpu = true;
+          return mode;
+        }).catch(() => { if (connection === selected) connection.runpu = false; return null; }) : null;
         try { return { status, capabilities:await driver.status(), tracking }; }
         catch (error) { return { status, tracking, failure:error.message }; }
       });
@@ -525,7 +533,7 @@ const server = http.createServer(async (req, res) => {
       if (!trackingModes.includes(mode)) return json(400, { error: 'Modo inválido' });
       const actual = await serialize(async () => {
         requireCamera(url);
-        if (!connection.runpu) throw new Error('Selecione o rastreamento Runpu nas configurações.');
+        await trackingStatus(); // Confirm support before sending a tracking command.
         await stopAll();
         const result = JSON.parse(await cgi(`ptzctrl.cgi?post_aimode&${mode}`));
         if (String(result.status) !== '200') throw new Error('A câmera recusou o modo de rastreamento');

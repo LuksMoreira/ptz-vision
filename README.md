@@ -164,3 +164,7 @@ Se a rede bloquear o acesso, permita o executável node.exe da instalação do P
 
 Atualizações: a opção “Verificar atualizações ao iniciar” fica em Configurações e começa desativada, preparada para quando o repositório GitHub estiver público. “Verificar agora” consulta manualmente a release estável. Desktop e OBS comparam a versão Windows; Android usa sua própria versão, informada nos metadados da release. Rede indisponível, repositório privado e limites da API não interrompem controles ou preview. Nenhum download ou instalação ocorre sem ação do usuário.
 
+
+## Correções Windows 1.9.8
+Preview desktop até 1920×1080/20 fps com JPEG de maior qualidade. Tracking Runpu compatível é consultado automaticamente e só fica disponível com resposta válida da câmera, usando também as credenciais do preview para o mesmo IP. A detecção não ativa o tracking sozinha. O código Android inclui buffer menor e detecção automática; o APK publicado permanece 1.7.4 até recompilação e assinatura.
+

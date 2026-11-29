@@ -120,13 +120,13 @@ final class Controller {
         return new java.net.URI("rtsp://"+authority+(uri.getRawPath()==null?"":uri.getRawPath())+(uri.getRawQuery()==null?"":"?"+uri.getRawQuery())).toASCIIString();
     }
     private String tracking(String desired)throws Exception{
-        if(!connection.optBoolean("runpu"))return null;
-        if(connection.optString("username").isEmpty())throw new IOException("Informe usuário e senha da câmera nas configurações.");
+
+
         CameraHttp http=new CameraHttp(connection.optString("username"),password);String base="http://"+connection.getString("host")+"/cgi-bin/";
-        if(desired!=null){JSONObject response=new JSONObject(http.request(base+"ptzctrl.cgi?post_aimode&"+desired,null,null));if(!response.optString("status").equals("200"))throw new IOException("Rastreamento recusado pela câmera.");}
+        if(desired!=null){tracking(null);JSONObject response=new JSONObject(http.request(base+"ptzctrl.cgi?post_aimode&"+desired,null,null));if(!response.optString("status").equals("200"))throw new IOException("Rastreamento recusado pela câmera.");}
         String text=http.request(base+"param.cgi?get_aimode",null,null);
         java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^get_aimode=(\\S+)").matcher(text);
-        if(!m.find())throw new IOException("Modo de rastreamento não informado.");return m.group(1);
+        if(!m.find())throw new IOException("Modo de rastreamento não informado.");String mode=m.group(1);if(!mode.equals("Off")&&!mode.equals("Single_Track")&&!mode.equals("Frame_Track"))throw new IOException("Modo de tracking incompatível.");return mode;
     }
     synchronized JSONObject handle(String url,boolean post)throws Exception{
         if(!url.startsWith("/")||url.startsWith("//")||url.length()>4096)throw new IOException("Requisição inválida.");
@@ -160,7 +160,7 @@ final class Controller {
                 JSONObject data=settings();boolean online=false,preset=false;String focus=null,failure=null,track=null;
                 if(!prefs.contains("state"))return data.put("ptz",false).put("axes",new JSONArray(new boolean[]{false,false,false,false})).put("presetSupport",false).put("focus",JSONObject.NULL).put("tracking",JSONObject.NULL).put("failure","Configure o IP da câmera na aba Configurações.");
                 try{if(onvif!=null){preset=onvif.position()!=null;}else{position(0,8);preset=true;try{focus=focusStatus();}catch(Exception ignored){}}online=true;}catch(Exception e){failure=message(e);}
-                if(online&&connection.optBoolean("runpu"))try{track=tracking(null);}catch(Exception ignored){}
+                if(online)try{track=tracking(null);}catch(Exception ignored){} connection.put("runpu",track!=null);data.getJSONObject("connection").put("runpu",track!=null);
                 return data.put("ptz",online).put("axes",new JSONArray(new boolean[]{online,online,online,online&&focus!=null})).put("presetSupport",online&&preset).put("focus",focus==null?JSONObject.NULL:focus).put("tracking",track==null?JSONObject.NULL:track).put("failure",failure==null?JSONObject.NULL:failure);
             }
             throw new IOException("Recurso desconhecido.");

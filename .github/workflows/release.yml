@@ -17,7 +17,7 @@ jobs:
       - name: Instalar dependências de produção
         run: npm ci --omit=dev --ignore-scripts
       - name: Validar controles e preview
-        run: node --test tests/discovery.test.cjs tests/joystick.test.cjs tests/live.test.cjs tests/remote.test.cjs tests/updates.test.cjs
+        run: node --test tests/tracking.test.cjs tests/discovery.test.cjs tests/joystick.test.cjs tests/live.test.cjs tests/remote.test.cjs tests/updates.test.cjs
       - name: Compilar ponte USB e serial
         run: ./scripts/compilar-usb.cmd
       - name: Preparar Inno Setup

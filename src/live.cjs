@@ -136,8 +136,8 @@ class LivePreview {
       else args.push('-rw_timeout','5000000');
       args.push('-protocol_whitelist','rtsp,rtsps,rtp,tcp,udp,http,https,tls,crypto,rtmp,rtmps,srt','-i',source.url);
     }
-    args.push('-map','0:v:0','-an','-sn','-dn','-vf',"fps=12,scale=w='min(960,iw)':h='min(540,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
-      '-c:v','mjpeg','-q:v','7','-threads','2','-f','image2pipe','pipe:1');
+    args.push('-map','0:v:0','-an','-sn','-dn','-vf',"fps=20,scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+      '-c:v','mjpeg','-q:v','3','-threads','2','-f','image2pipe','pipe:1');
     const child=spawn(this.executable,args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
     this.process=child;const began=Date.now();
     const parser=new JpegFrames(frame=>{
