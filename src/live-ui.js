@@ -5,6 +5,25 @@ window.initLiveView = function(api) {
   let visible=false,profile=null,poll=null,connecting=false,revision=0,videoSession=false,configBusy=false;
   const pan=$('#panStick'),zoom=$('#zoomStick');
   const homes=[pan,zoom].map(element=>({element,parent:element.parentNode,next:element.nextSibling}));
+  for (const [id,slot] of [['pan','#livePanSlot'],['zoom','#liveZoomSlot']]) {
+    const source=document.getElementById(id);
+    const label=document.createElement('label');
+    label.className='live-speed';
+    const name=document.createElement('span');
+    name.textContent='Velocidade';
+    const slider=document.createElement('input');
+    slider.type='range';slider.min=source.min;slider.max=source.max;slider.value=source.value;
+    slider.setAttribute('aria-label',id==='pan'?'Velocidade de pan e tilt na Live':'Velocidade do zoom na Live');
+    const output=document.createElement('output');
+    output.value=source.value;
+    slider.oninput=()=>{
+      api.release();
+      source.value=slider.value;
+      source.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    source.addEventListener('input',()=>{slider.value=source.value;output.value=source.value;});
+    label.append(name,slider,output);$(slot).append(label);
+  }
   function setState(state,message,demo=false) {
     video.hidden=state!=='live';
     badge.dataset.live=String(state==='live');badge.textContent=state==='live'?(demo?'Demonstração · sem câmera':'Vídeo ao vivo'):state==='loading'?'Conectando vídeo':state==='error'?'Vídeo indisponível':'Sem vídeo';

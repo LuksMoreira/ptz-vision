@@ -8,7 +8,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { bridge, viscaTransport, uvcDriver, onvifDriver } = require('./conexoes.cjs');
 const { readVector, panPacket, zoomPacket } = require('./joystick.cjs');
-const { LiveProfile, LivePreview } = require('./live.cjs');
+const { LiveProfile, LivePreview, secret } = require('./live.cjs');
+const { discoverVisca } = require('./discovery.cjs');
 const run = promisify(execFile);
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
@@ -34,20 +35,22 @@ function discoverCameras() {
           url.hostname !== sender.address || !/^\/[A-Za-z0-9_./-]{1,150}$/.test(url.pathname) ||
           url.username || url.password || url.search || url.hash) continue;
       const secure = url.protocol === 'https:';
-      cameras.set(url.href,{host:url.hostname,port:Number(url.port)||(secure?443:80),endpoint:url.pathname,secure});
+      cameras.set(url.href,{host:url.hostname,port:Number(url.port)||(secure?443:80),endpoint:url.pathname,secure,mode:'onvif'});
     }
   };
   const ignoreMalformedReply = () => {};
   Discovery.on('device',found);
   Discovery.on('error',ignoreMalformedReply);
-  discoveryPending = Promise.resolve().then(()=>Discovery.probe({
+  const onvif = Promise.resolve().then(()=>Discovery.probe({
     resolve:false,type:'udp4',timeout:3000,types:['dn:NetworkVideoTransmitter']
-  })).then(()=>({cameras:[...cameras.values()].sort((a,b)=>a.host.localeCompare(b.host,'en',{numeric:true})||a.port-b.port)}))
-    .finally(()=>{
+  })).catch(()=>{}).finally(()=>{
       Discovery.off('device',found);
       Discovery.off('error',ignoreMalformedReply);
-      discoveryPending=undefined;
     });
+  discoveryPending = Promise.all([onvif,discoverVisca([connection.host])])
+    .then(([,visca])=>({cameras:[...visca,...cameras.values()]
+      .sort((a,b)=>a.host.localeCompare(b.host,'en',{numeric:true})||a.port-b.port)}))
+    .finally(()=>{discoveryPending=undefined;});
   return discoveryPending;
 }
 try {
@@ -212,8 +215,18 @@ function createDriver(target) {
   };
 }
 
+let trackingCredentials;
 async function cgi(endpoint, target = connection.host) {
-  const login = process.env.PTZ_LOGIN;
+  let login = process.env.PTZ_LOGIN;
+  if (!login) {
+    if (!trackingCredentials) {
+      trackingCredentials = fs.promises.readFile(path.join(settingsDir,'tracking-login.json'),'utf8')
+        .then(JSON.parse).then(async saved => ({host:saved.host,login:await secret(saved.secret,true)}))
+        .catch(()=>null);
+    }
+    const saved = await trackingCredentials;
+    if (saved?.host === target) login = saved.login;
+  }
   if (!login) throw new Error('Configure PTZ_LOGIN para usar o rastreamento da câmera.');
   const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
   const { stdout } = await run(curl, [

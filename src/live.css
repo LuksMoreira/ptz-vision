@@ -24,6 +24,10 @@
 .live-reticle::before,.live-reticle::after { content:'';position:absolute;background:#d0e5df77; }
 .live-reticle::before { width:12px;height:1px;left:8px;top:14px; }.live-reticle::after { height:12px;width:1px;left:14px;top:8px; }
 .live-pan { position:absolute;left:clamp(24px,5vw,80px);bottom:28px;z-index:3; }
+.live-speed { display:grid;grid-template-columns:auto minmax(50px,1fr) 2ch;gap:8px;align-items:center;margin:10px 0 0;padding:8px;border-radius:10px;background:#101b24df;color:#e3ecef;font-size:12px; }
+.live-speed input { width:100%;min-width:50px;accent-color:var(--accent); }
+.live-zoom .live-speed { width:160px;margin-left:-42px;grid-template-columns:1fr 2ch; }
+.live-zoom .live-speed span { grid-column:1/-1; }
 .live-zoom { position:absolute;right:clamp(28px,6vw,90px);bottom:28px;z-index:3; }
 .live-pan .joystick { width:clamp(150px,18vw,212px);height:auto;aspect-ratio:1;background:radial-gradient(circle,#d4ecea0d,#243c3840);border-color:#d4eee86b; }
 .live-pan .thumb { width:37%;height:37%;left:31.5%;top:31.5%;background:linear-gradient(145deg,#d4eceb55,#75919338); }

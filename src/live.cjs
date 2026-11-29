@@ -115,8 +115,12 @@ class LivePreview {
   mobileFrame(session) {
     if (!this.process || session!==this.session || this.demo) return {state:'error',failure:this.failure||'A sessão de vídeo terminou. Reconecte o preview.'};
     this.mobileLastSeen=Date.now();
-    this.scheduleIdle(5000);
-    return {...this.status(),jpeg:this.frame && this.frame.length<=700000 ? this.frame.toString('base64') : null};
+    this.scheduleIdle(20000);
+    if (this.encodedFrame !== this.frame) {
+      this.encodedFrame = this.frame;
+      this.encodedJpeg = this.frame && this.frame.length<=700000 ? this.frame.toString('base64') : null;
+    }
+    return {...this.status(),frameId:this.lastFrameAt,jpeg:this.encodedJpeg};
   }
   start(source) {
     if(this.process && this.sourceKey === JSON.stringify(source)) return this.session;
@@ -128,12 +132,12 @@ class LivePreview {
     else if(source.obsVirtualCamera===true)args.push('-f','dshow','-i','video=OBS Virtual Camera');
     else {
       const protocol=new URL(source.url).protocol;
-      if(protocol === 'rtsp:' || protocol === 'rtsps:')args.push('-rtsp_transport',source.transport,'-timeout','5000000');
+      if(protocol === 'rtsp:' || protocol === 'rtsps:')args.push('-rtsp_transport',source.transport,'-timeout','5000000','-fflags','nobuffer','-flags','low_delay');
       else args.push('-rw_timeout','5000000');
       args.push('-protocol_whitelist','rtsp,rtsps,rtp,tcp,udp,http,https,tls,crypto,rtmp,rtmps,srt','-i',source.url);
     }
-    args.push('-map','0:v:0','-an','-sn','-dn','-vf',"fps=20,scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
-      '-c:v','mjpeg','-q:v','5','-threads','2','-f','image2pipe','pipe:1');
+    args.push('-map','0:v:0','-an','-sn','-dn','-vf',"fps=12,scale=w='min(960,iw)':h='min(540,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+      '-c:v','mjpeg','-q:v','7','-threads','2','-f','image2pipe','pipe:1');
     const child=spawn(this.executable,args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
     this.process=child;const began=Date.now();
     const parser=new JpegFrames(frame=>{
@@ -159,13 +163,13 @@ class LivePreview {
     this.clients.add(res);if(this.frame)this.write(res,this.frame);
     res.on('close',()=>{
       this.clients.delete(res);
-      if(!this.clients.size)this.scheduleIdle(Date.now()-this.mobileLastSeen<5000 ? 5000 : 2000);
+      if(!this.clients.size)this.scheduleIdle(Date.now()-this.mobileLastSeen<20000 ? 20000 : 2000);
     });
     return true;
   }
   write(client,frame) {
     if(client.destroyed)return;
-    if(client.writableLength > 2*1024*1024)return; // Drop frames rather than accumulate latency.
+    if(client.writableNeedDrain || client.writableLength > 256*1024)return;
     client.write(`--ptzframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`);
     client.write(frame);client.write('\r\n');
   }
@@ -177,7 +181,7 @@ class LivePreview {
     clearInterval(this.timer);clearTimeout(this.idle);this.timer=this.idle=null;
     const child=this.process;this.process=null;if(child)child.kill();
     for(const client of this.clients)client.end();this.clients.clear();
-    this.session=null;this.sourceKey=null;this.frame=null;this.lastFrameAt=0;this.state='idle';this.failure=null;this.demo=false;this.mobileLastSeen=0;
+    this.session=null;this.sourceKey=null;this.frame=null;this.encodedFrame=null;this.encodedJpeg=null;this.lastFrameAt=0;this.state='idle';this.failure=null;this.demo=false;this.mobileLastSeen=0;
   }
 }
 

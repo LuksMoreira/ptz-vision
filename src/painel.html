@@ -978,26 +978,27 @@ section{background:var(--surface);border-color:var(--border);box-shadow:5px 7px 
   discoveryButton.onclick=async()=>{
     discoveryButton.disabled=true;
     discoveryList.hidden=discoveryList.labels[0].hidden=true;
-    discoveryStatus.textContent='Buscando câmeras ONVIF…';
+    discoveryStatus.textContent='Buscando VISCA UDP, VISCA Sony e ONVIF…';
     try {
       ({cameras:discoveredCameras}=await request('/discover',true));
       discoveryList.replaceChildren(new Option('Selecione uma câmera',''),...discoveredCameras.map((camera,index)=>
-        new Option(camera.host+':'+camera.port+' · ONVIF',String(index))));
+        new Option(camera.host+':'+camera.port+' · '+(protocolNames[camera.mode]||'ONVIF'),String(index))));
       discoveryList.hidden=discoveryList.labels[0].hidden=!discoveredCameras.length;
-      discoveryStatus.textContent=discoveredCameras.length ? 'Selecione para preencher os dados de conexão.' : 'Nenhuma câmera ONVIF respondeu. Você pode informar o IP manualmente.';
+      discoveryStatus.textContent=discoveredCameras.length ? 'Selecione o protocolo oferecido pela câmera.' : 'Nenhuma câmera respondeu. Informe o IP e a porta manualmente.';
     } catch (error) { discoveryStatus.textContent=error.message; }
     finally { discoveryButton.disabled=false; }
   };
   discoveryList.onchange=()=>{
     if (!discoveryList.value) return;
     const camera=discoveredCameras[Number(discoveryList.value)];
-    protocol.value='onvif';
+    protocol.value=camera.mode||'onvif';
     showConnectionFields();
     cameraInput.value=camera.host;
     settingsForm.elements.port.value=camera.port;
-    settingsForm.elements.endpoint.value=camera.endpoint;
+    settingsForm.elements.endpoint.value=camera.endpoint||'/onvif/device_service';
     settingsForm.elements.secure.checked=camera.secure;
     settingsForm.elements.profile.value='';
+    if(camera.mode==='visca-sony')settingsForm.elements.localPort.value=camera.localPort??0;
   };
   detectRtsp.onclick = async () => {
     detectRtsp.disabled = true;
