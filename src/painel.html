@@ -538,6 +538,7 @@ input[type=range]{min-height:44px;touch-action:none}
           <option value="onvif">IP · ONVIF</option>
           <option value="uvc">USB · câmera UVC (DirectShow)</option>
           <option value="serial">USB–serial · VISCA RS-232/485</option>
+          <option value="pc">Outro computador · PTZ Vision</option>
         </select>
       </div>
       <div class="field" data-connection="ip">
@@ -547,6 +548,7 @@ input[type=range]{min-height:44px;touch-action:none}
         <label for="port">Porta da câmera</label>
         <input id="port" name="port" type="number" min="1" max="65535" required>
       </div>
+      <div class="field" data-connection="pc" hidden><label for="pcKey">Chave do outro computador</label><input id="pcKey" name="pcKey" type="password" maxlength="64" autocomplete="off" spellcheck="false"><small>No computador ligado à câmera, ative o acesso remoto nas Configurações e copie a chave. Deixe vazio para manter a chave salva deste IP e porta. O vídeo pode ser configurado separadamente por URL na aba Live.</small></div>
       <div class="field" data-connection="visca-sony" hidden>
         <label for="localPort">Porta UDP local (0 para automática)</label>
         <input id="localPort" name="localPort" type="number" min="0" max="65535" value="52381" required>
@@ -582,10 +584,10 @@ input[type=range]{min-height:44px;touch-action:none}
     </form>
     <p id="settingsMessage" role="status"></p>
     <div id="remotePanel" style="margin-top:28px;padding-top:22px;border-top:1px solid var(--border)">
-      <h2>Controle pelo celular</h2>
+      <h2>Acesso por celular ou outro computador</h2>
       <p>Use a mesma rede local para controlar a câmera e receber o preview no celular. Para vídeo USB ou de uma cena do OBS, inicie a Câmera virtual do OBS. Para vídeo de rede, use a fonte configurada na aba Live ou o ONVIF.</p>
       <p id="remoteState" role="status">Acesso desativado.</p>
-      <div class="modes" style="margin:14px 0"><button type="button" id="remoteToggle">Ativar acesso pelo celular</button><button type="button" id="remoteRotate" hidden>Trocar chave</button></div>
+      <div class="modes" style="margin:14px 0"><button type="button" id="remoteToggle">Ativar acesso remoto</button><button type="button" id="remoteRotate" hidden>Trocar chave</button></div>
       <div id="remoteInstructions" hidden>
         <button type="button" id="remotePair">Parear celular</button>
         <p id="remotePairStatus" role="status"></p>
@@ -593,7 +595,7 @@ input[type=range]{min-height:44px;touch-action:none}
         <label>IP deste computador<input id="remoteAddresses" readonly autocomplete="off"></label>
         <label>Porta<input id="remotePort" readonly></label>
         <label>Chave de conexão<input id="remoteKey" readonly autocomplete="off" style="font-family:monospace;font-size:12px;user-select:text"></label>
-        <p>No Android, use <strong>Buscar computadores na rede</strong>. Confira se o número mostrado no celular coincide com o pedido neste painel antes de autorizar. IP, porta e chave continuam disponíveis para conexão manual.</p>
+        <p>Em outro PC, selecione <strong>Outro computador · PTZ Vision</strong> e informe IP, porta e chave. No Android, use <strong>Buscar computadores na rede</strong>. Confira se o número mostrado no celular coincide com o pedido neste painel antes de autorizar. IP, porta e chave continuam disponíveis para conexão manual.</p>
       </div>
     </div>
 <div id="updatesPanel" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border,var(--line))">
@@ -685,7 +687,7 @@ input[type=range]{min-height:44px;touch-action:none}
   const reloadDevices = document.querySelector('#reloadDevices');
   const protocolNames = {
     'visca-tcp':'VISCA TCP', 'visca-udp':'VISCA UDP', 'visca-sony':'VISCA Sony',
-    onvif:'ONVIF', uvc:'USB UVC', serial:'VISCA serial'
+    pc:'Outro computador', onvif:'ONVIF', uvc:'USB UVC', serial:'VISCA serial'
   };
   const settingsMessage = document.querySelector('#settingsMessage');
   const cameraLink = document.querySelector('#cameraLink');
@@ -836,7 +838,7 @@ input[type=range]{min-height:44px;touch-action:none}
     const address = connection.host || connection.com || 'Câmera USB';
     document.querySelector('#cameraAddress').textContent = `· ${address}`;
     cameraLink.href = connection.host ? `http://${connection.host}/` : '#';
-    cameraLink.hidden = !connection.host;
+    cameraLink.hidden = !connection.host || connection.mode==='pc';
     detectRtsp.hidden = connection.mode !== 'onvif';
     if (changed) { streamUri.hidden = true; controllerOnline(); }
     if (changed && !presetsView.hidden) loadPresets();
@@ -983,7 +985,7 @@ input[type=range]{min-height:44px;touch-action:none}
     input.oninput = () => { input.nextElementSibling.value = input.value; };
   });
   const tabs = [...document.querySelectorAll('.tabs button')];
-  const ipPorts = {'visca-tcp':5678, 'visca-udp':1259, 'visca-sony':52381, onvif:80};
+  const ipPorts = {'visca-tcp':5678, 'visca-udp':1259, 'visca-sony':52381, onvif:80, pc:8759};
   function showConnectionFields() {
     const mode = protocol.value;
     for (const group of settingsForm.querySelectorAll('[data-connection]')) {
@@ -1174,6 +1176,7 @@ input[type=range]{min-height:44px;touch-action:none}
       statusLabel.textContent = 'Consultando câmera…';
       updateFocus(null);
       updateMode(null);
+      settingsForm.elements.pcKey.value='';
       settingsMessage.textContent = 'Conexão salva.';
       if (!obsCompact && controllerAdding) finishControllerAdd(data);
       refresh();
@@ -1830,8 +1833,8 @@ document.querySelectorAll('.live-config-card,.sheet .panel').forEach(panel=>{pan
 
 <script>
 (()=>{let enabled=false,busy=false;const $=s=>document.querySelector(s);async function show(action){if(busy)return;busy=true;$('#remoteToggle').disabled=true;$('#remoteRotate').disabled=true;
-try{const r=await fetch('/remote'+(action?'?'+action:''),{method:action?'POST':'GET'});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível abrir o acesso pelo celular.');enabled=d.enabled===true;
-$('#remoteState').textContent=d.error||(enabled?'Acesso ativo na rede local.':'Acesso desativado.');$('#remoteInstructions').hidden=!enabled;$('#remoteRotate').hidden=!enabled;$('#remoteToggle').textContent=enabled?'Desativar acesso pelo celular':'Ativar acesso pelo celular';$('#remoteAddresses').value=(d.addresses||[]).join(' ou ')||'Conecte este PC à rede local';$('#remotePort').value=d.port||8759;$('#remoteKey').value=d.key||'';
+try{const r=await fetch('/remote'+(action?'?'+action:''),{method:action?'POST':'GET'});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível abrir o acesso remoto.');enabled=d.enabled===true;
+$('#remoteState').textContent=d.error||(enabled?'Acesso ativo na rede local.':'Acesso desativado.');$('#remoteInstructions').hidden=!enabled;$('#remoteRotate').hidden=!enabled;$('#remoteToggle').textContent=enabled?'Desativar acesso remoto':'Ativar acesso remoto';$('#remoteAddresses').value=(d.addresses||[]).join(' ou ')||'Conecte este PC à rede local';$('#remotePort').value=d.port||8759;$('#remoteKey').value=d.key||'';
 }catch(e){$('#remoteState').textContent=e.message;}finally{busy=false;$('#remoteToggle').disabled=false;$('#remoteRotate').disabled=false;}}
 $('#remoteToggle').onclick=()=>show(enabled?'disable':'enable');$('#remoteRotate').onclick=()=>show('rotate');show();})();
 </script>

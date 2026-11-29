@@ -30,7 +30,7 @@ class RemoteControl {
       if(data.secret)this.key=await secret(data.secret,true);
       if(!/^[a-f0-9]{64}$/.test(this.key))this.key='';
       if(data.enabled===true&&this.key)await this.start();
-    } catch(e) {if(e.code!=='ENOENT')this.error='Não foi possível iniciar o acesso pelo celular. Ative novamente no painel.';}
+    } catch(e) {if(e.code!=='ENOENT')this.error='Não foi possível iniciar o acesso remoto. Ative novamente no painel.';}
   }
   public() {
     const addresses=Object.values(os.networkInterfaces()).flat().filter(i=>i.family==='IPv4'&&!i.internal&&privateAddress(i.address)).map(i=>i.address);
@@ -60,7 +60,7 @@ class RemoteControl {
     const server=http.createServer((req,res)=>this.handle(req,res));
     server.headersTimeout=5000;server.requestTimeout=8000;server.maxHeadersCount=24;
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(this.port,'0.0.0.0',()=>{server.removeListener('error',reject);resolve();});});
-    server.on('error',e=>{this.error=e.code==='EADDRINUSE'?'A porta de acesso pelo celular está ocupada.':'Falha no acesso pelo celular.';});
+    server.on('error',e=>{this.error=e.code==='EADDRINUSE'?'A porta de acesso remoto está ocupada.':'Falha no acesso remoto.';});
     this.server=server;this.enabled=true;
     const discovery=dgram.createSocket('udp4');
     this.discovery=discovery;
@@ -80,7 +80,7 @@ class RemoteControl {
     return {open:this.pairUntil>now,requests:[...this.pairs.values()].filter(pair=>!pair.approved).map(({id,code})=>({id,code}))};
   }
   openPairing() {
-    if(!this.enabled)throw new Error('Ative o acesso pelo celular antes de parear.');
+    if(!this.enabled)throw new Error('Ative o acesso remoto antes de parear.');
     this.pairs.clear();this.pairUntil=Date.now()+120000;
     return this.pairingState();
   }
@@ -124,7 +124,7 @@ class RemoteControl {
     const list=req.method==='GET'?allowedGet:req.method==='POST'?allowedPost:null;
     if(!list?.has(url.pathname))return answer(404,{error:'Recurso indisponível no controle remoto.'});
     const time=req.headers['x-ptz-time'],nonce=req.headers['x-ptz-nonce'],sig=req.headers['x-ptz-signature'];
-    if(!/^\d{13}$/.test(time||'')||Math.abs(Date.now()-Number(time))>30000||!/^[a-f0-9]{32}$/.test(nonce||'')||!/^[a-f0-9]{64}$/.test(sig||''))return answer(401,{error:'Confira a chave e o horário automático do celular.'});
+    if(!/^\d{13}$/.test(time||'')||Math.abs(Date.now()-Number(time))>30000||!/^[a-f0-9]{32}$/.test(nonce||'')||!/^[a-f0-9]{64}$/.test(sig||''))return answer(401,{error:'Confira a chave e o horário automático do dispositivo.'});
     const expected=signature(this.key,req.method,req.url,time,nonce);
     if(!timingSafeEqual(Buffer.from(sig,'hex'),Buffer.from(expected,'hex')))return answer(401,{error:'Chave de conexão incorreta.'});
     for(const [n,t] of this.nonces)if(Date.now()-t>30000)this.nonces.delete(n);
@@ -132,7 +132,7 @@ class RemoteControl {
     if(this.pending>=16||this.nonces.size>=5000)return answer(429,{error:'Aguarde antes de enviar mais comandos.'});
     this.nonces.set(nonce,Date.now());this.pending++;
     const local=http.request({host:'127.0.0.1',port:this.localPort,path:req.url,method:req.method,
-      headers:{Host:`127.0.0.1:${this.localPort}`,Origin:`http://127.0.0.1:${this.localPort}`},timeout:7000},response=>{
+      headers:{'X-PTZ-Relayed':'1',Host:`127.0.0.1:${this.localPort}`,Origin:`http://127.0.0.1:${this.localPort}`},timeout:7000},response=>{
       let body='';response.setEncoding('utf8');response.on('data',chunk=>{body+=chunk;if(body.length>1048576)local.destroy(new Error('Resposta muito grande.'));});
       response.on('end',()=>{if(!res.writableEnded){try{answer(response.statusCode,JSON.parse(body));}catch{answer(502,{error:'Resposta inválida do computador.'});}}});
     });

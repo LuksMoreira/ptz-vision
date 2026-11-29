@@ -14,6 +14,8 @@ const run = promisify(execFile);
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
 const settingsFile = path.join(settingsDir, 'config.json');
+const {PcClient,validTarget} = require('./pc-client.cjs');
+const pcClient = new PcClient(settingsDir);
 const liveProfile = new LiveProfile(settingsDir);
 const liveReady = liveProfile.load();
 // Retain the startup error for the preview API without crashing camera controls.
@@ -100,6 +102,7 @@ let driver = createDriver(connection);
 
 function normalizeConnection(input) {
   const { mode, host } = input;
+  if(mode==='pc'){const target={mode,host,port:Number(input.port),runpu:input.runpu===true};return validTarget(target)?target:null;}
   if (mode === 'uvc' && typeof input.device === 'string' && input.device.length > 0 && input.device.length <= 1024)
     return { mode, device:input.device };
   if (mode === 'serial' && /^COM(?:[1-9]\d{0,2})$/i.test(input.com) &&
@@ -122,6 +125,7 @@ function normalizeConnection(input) {
 
 function targetKey(target = connection) {
   switch (target.mode) {
+    case 'pc': return `pc:${target.host}:${target.port}`;
     case 'uvc': return `usb:${target.device}`;
     case 'serial': return `serial:${target.com}:${target.unit}`;
     case 'onvif': return `onvif:${target.host}:${target.port}:${target.profile}`;
@@ -186,6 +190,7 @@ async function saveConfig(nextConnection, nextPresets) {
 }
 
 function createDriver(target) {
+  if(target.mode==='pc')return {move:()=>pcClient.request(target,'/stop',true),close:async()=>{}};
   if (target.mode === 'uvc') return uvcDriver(target);
   if (target.mode === 'onvif') return onvifDriver(target);
   const visca = viscaTransport(target);
@@ -353,6 +358,23 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     const liveUrl = new URL(req.url, origin);
+    const pcPaths=new Set(['/status','/presets','/presets/recall','/presets/delete','/joystick','/stop','/release','/move','/focus','/tracking']);
+    if(connection.mode==='pc'&&pcPaths.has(liveUrl.pathname)){
+      if(req.headers['x-ptz-relayed'])return json(409,{error:'O computador remoto precisa controlar uma câmera diretamente.'});
+      if(req.headers['sec-fetch-site']==='cross-site'||(req.method==='POST'&&req.headers.origin!==origin))return json(403,{});
+      if(!['GET','POST'].includes(req.method))return json(404,{});
+      requireCamera(liveUrl);
+      try{
+        const data=await pcClient.forward(connection,req.url,req.method==='POST',targetKey());
+        if(liveUrl.pathname==='/status'){
+          connection.runpu=data.tracking!=null;
+          return json(200,{...data,id:targetKey(),camera:connection.host,remoteConnection:data.connection,connection});
+        }
+        if(liveUrl.pathname.startsWith('/presets'))data.camera=targetKey();
+        return json(200,data);
+      }catch(error){if(liveUrl.pathname==='/status')return json(200,{...settings(),ptz:false,axes:[false,false,false,false],focus:null,tracking:null,presetSupport:false,failure:error.message});throw error;}
+    }
+
     if (req.method === 'GET' && liveUrl.pathname.startsWith('/live/')) {
       if (req.headers['sec-fetch-site'] === 'cross-site') return json(403, {});
       if (liveUrl.pathname === '/live/settings') { await liveReady;return json(200,liveProfile.public()); }
@@ -489,9 +511,14 @@ const server = http.createServer(async (req, res) => {
           const video=new URL(fields.previewUrl);
           if(video.protocol!=='rtsp:'||video.hostname!==candidate.host||video.username||video.password)return json(400,{error:'O vídeo detectado deve usar o mesmo IP da câmera.'});
         }
+      if(candidate.mode==='pc'){
+        if(candidate.port===remoteControl.port&&['127.0.0.1',...remoteControl.public().addresses].includes(candidate.host))return json(400,{error:'Escolha outro computador, não este mesmo PC.'});
+        await pcClient.configure(candidate,fields.pcKey);
+      }
       const saved = await serialize(async () => {
         if (JSON.stringify(candidate) === JSON.stringify(connection)) return settings();
         if (Object.keys(timers).length) await stopAll();
+        if(connection.mode==='pc')await pcClient.request(connection,'/stop',true).catch(()=>{});
         await saveConfig(candidate, presets);
         if (driver.close) await driver.close().catch(() => {});
         connection = candidate;
