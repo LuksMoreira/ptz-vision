@@ -11,7 +11,15 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
-import android.media.MediaPlayer;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.C;
+import androidx.media3.common.Player;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.rtsp.RtspMediaSource;
 import android.net.Uri;
 import android.content.Intent;
 import org.json.JSONObject;
@@ -22,7 +30,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private TextureView video;
     private ImageView previewImage;
-    private MediaPlayer player;
+    private ExoPlayer player;
     private Surface surface;
     private String pendingSource;
     private volatile boolean previewWanted;
@@ -240,24 +248,29 @@ public final class MainActivity extends Activity {
         }catch(Exception e){previewError(epoch,Controller.message(e));}
     }
     private void play(String source,int epoch){
-        releasePlayer();MediaPlayer p=new MediaPlayer();player=p;
+        releasePlayer();ExoPlayer p=new ExoPlayer.Builder(this)
+            .setRenderersFactory(new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(500,2000,250,500).build()).build();player=p;
         final boolean[] rendered={false};
-        p.setVolume(0,0);p.setSurface(surface);
-        p.setOnVideoSizeChangedListener((mp,w,h)->{if(player==p){videoWidth=w;videoHeight=h;fitVideo();}});
-        p.setOnPreparedListener(mp->{if(player==p&&active&&epoch==previewGeneration.get()){p.start();}});
-        p.setOnInfoListener((mp,what,extra)->{
-            if(player!=p)return true;
-            if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START){rendered[0]=true;video.setAlpha(1);cancelVideoTimeout();videoEvent("live","Ao vivo");}
-            else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_END&&rendered[0])videoEvent("live","Ao vivo");
-            else if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START)videoEvent("loading","Aguardando vÃ­deoâ€¦");
-            return true;
+        p.setVolume(0);p.setVideoSurface(surface);
+        p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());
+        p.addListener(new Player.Listener(){
+            @Override public void onVideoSizeChanged(VideoSize size){if(player==p){videoWidth=size.width;videoHeight=size.height;fitVideo();}}
+            @Override public void onRenderedFirstFrame(){if(player==p&&previewActive(epoch)){rendered[0]=true;video.setAlpha(1);cancelVideoTimeout();videoEvent("live","Ao vivo · RTSP TCP");}}
+            @Override public void onPlaybackStateChanged(int state){
+                if(player!=p)return;
+                if(state==Player.STATE_BUFFERING)videoEvent("loading","Aguardando vídeo por TCP…");
+                else if(state==Player.STATE_READY&&rendered[0])videoEvent("live","Ao vivo · RTSP TCP");
+                else if(state==Player.STATE_ENDED){releasePlayer();videoEvent("error","O vídeo foi encerrado. Toque em Reconectar.");}
+            }
+            @Override public void onPlayerError(PlaybackException error){if(player==p){releasePlayer();fallbackPreview(epoch,"Falha no RTSP TCP ("+error.getErrorCodeName()+"). Confira URL, credenciais e vídeo H.264.");}}
         });
-        p.setOnErrorListener((mp,what,extra)->{if(player==p){releasePlayer();fallbackPreview(epoch,"Não foi possível reproduzir o RTSP. Confira URL, credenciais e stream H.264.");}return true;});
-        p.setOnCompletionListener(mp->{if(player==p){releasePlayer();videoEvent("error","O vÃ­deo foi encerrado. Toque em Reconectar.");}});
         try{
-            p.setDataSource(source);p.prepareAsync();
-            videoTimeout=()->{if(player==p){releasePlayer();fallbackPreview(epoch,"Sem imagem após 15 segundos. Confira a URL RTSP e a rede da câmera.");}};
-            ui.postDelayed(videoTimeout,15000);
+            p.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(10000)
+                .setUserAgent("PTZ-Vision/1.7.4").createMediaSource(MediaItem.fromUri(source)));
+            p.prepare();p.play();
+            videoTimeout=()->{if(player==p){releasePlayer();fallbackPreview(epoch,"Sem imagem após 20 segundos por RTSP TCP. Confira o Wi-Fi e o vídeo H.264 da câmera.");}};
+            ui.postDelayed(videoTimeout,20000);
         }catch(Exception e){releasePlayer();fallbackPreview(epoch,"Não foi possível abrir o stream RTSP. Confira a configuração do vídeo.");}
     }
     private void fitVideo(){
@@ -266,7 +279,7 @@ public final class MainActivity extends Activity {
         Matrix matrix=new Matrix();matrix.setScale(ratio<viewRatio?ratio/viewRatio:1,ratio>viewRatio?viewRatio/ratio:1,video.getWidth()/2f,video.getHeight()/2f);video.setTransform(matrix);
     }
     private void cancelVideoTimeout(){if(videoTimeout!=null){ui.removeCallbacks(videoTimeout);videoTimeout=null;}}
-    private void releasePlayer(){cancelVideoTimeout();if(video!=null)video.setAlpha(0);if(player!=null){MediaPlayer old=player;player=null;old.setOnErrorListener(null);old.setOnPreparedListener(null);old.setOnInfoListener(null);old.setOnCompletionListener(null);old.release();}}
+    private void releasePlayer(){cancelVideoTimeout();if(video!=null)video.setAlpha(0);if(player!=null){ExoPlayer old=player;player=null;old.clearVideoSurface();old.release();}}
     private void videoEvent(String state,String message){if(web!=null)web.evaluateJavascript("window.ptzVideo&&window.ptzVideo("+JSONObject.quote(state)+","+JSONObject.quote(message)+")",null);}
     private void clearPreviewImage(){if(previewImage!=null)previewImage.setImageDrawable(null);}
     private void reply(String id,JSONObject result,boolean ok){String script="window.ptzReply("+JSONObject.quote(id)+","+result.toString()+","+ok+")";runOnUiThread(()->{if(web!=null)web.evaluateJavascript(script,null);});}

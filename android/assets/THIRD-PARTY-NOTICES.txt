@@ -1,0 +1,6 @@
+PTZ Vision 1.7.4 — dependências do player RTSP
+AndroidX Media3 / ExoPlayer 1.5.1, Google / Android Open Source Project.
+Código-fonte: https://github.com/androidx/media/tree/1.5.1
+Licença Apache 2.0: consulte Apache-2.0.txt incluída neste APK.
+Dependências transitivas AndroidX e Guava são obtidas pelo Gradle nos repositórios Google Maven e Maven Central.
+O código do PTZ Vision permanece sob GNU GPL v2, conforme LICENSE no código-fonte.

@@ -1,10 +1,14 @@
+## Android 1.7.4 — RTSP TCP
+
+O preview direto usa AndroidX Media3/ExoPlayer 1.5.1 com RTP intercalado na conexão RTSP TCP, fallback de decodificador e seleção somente de vídeo. O preview vindo do PC continua usando frames JPEG. O APK mantém a assinatura da 1.7.2 e 1.7.3; instale por cima para preservar os dados. A compilação Android agora requer Gradle 8.11.1, JDK 17 e SDK 35. Credenciais de assinatura continuam em variáveis de ambiente, fora do repositório. A reprodução no aparelho precisa ser validada com o usuário; compilar o APK não comprova reprodução física.
+
 ## Descoberta automática na rede
 
 Use **Buscar câmeras na rede**, escolha um protocolo encontrado e salve. A busca verifica ONVIF (WS-Discovery), VISCA TCP (5678/1259), VISCA UDP (1259), VISCA Sony (52381) e procura vídeo RTSP H.264 por ONVIF e caminhos compatíveis nas portas 554/8554. O preview é preenchido com um endereço confirmado, sem mover a câmera. Usa as redes IPv4 privadas locais; protocolos proprietários, portas personalizadas e redes com isolamento podem exigir configuração manual. Credenciais não são adivinhadas nem incorporadas ao app.
 
 Android 1.7.3 usa a mesma assinatura da 1.7.2. Instale por cima para manter os dados. Para versões até 1.7.1, anote as configurações e reinstale.
 
-## Atualização Windows 1.9.6 / Android 1.7.3
+## Atualização Windows 1.9.7 / Android 1.7.3
 
 Velocidades na Live, descoberta VISCA UDP e preview móvel com frames menores e tolerância a pausas. Tracking nativo exige habilitar Runpu e informar as credenciais da câmera; pelo PC usa as credenciais locais do serviço.
 
@@ -12,7 +16,7 @@ Velocidades na Live, descoberta VISCA UDP e preview móvel com frames menores e 
 
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.9.6 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.6).
+**Versão atual:** [PTZ Vision 1.9.7 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.7).
 
 Para conectar o Android sem digitar a chave, abra **Parear celular** no PC, use **Buscar computadores na rede** no Android e autorize no PC o número exibido no celular.
 

@@ -1,4 +1,11 @@
-PTZ VISION ANDROID 1.7.3 — LENOVO TAB P11
+ATUALIZAÇÃO 1.7.4
+Player RTSP Media3 com transporte TCP explícito, fallback de decodificador e somente vídeo.
+Instale sobre 1.7.2/1.7.3 para manter as configurações. Versões até 1.7.1 exigem reinstalação.
+Compilação: JDK 17, Android SDK 35, Gradle 8.11.1 e as variáveis de assinatura documentadas em build.py.
+Licenças do player: assets/Apache-2.0.txt e assets/THIRD-PARTY-NOTICES.txt.
+O controle de câmera e a descoberta não mudam. Se o preview falhar, informe o código RTSP TCP exibido.
+
+PTZ VISION ANDROID 1.7.4 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.

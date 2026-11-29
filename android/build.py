@@ -1,40 +1,22 @@
-"""Build without Gradle. Requires JDK 17 and Android SDK platform/build-tools 35.
-Set JAVA_HOME, ANDROID_SDK_ROOT, PTZ_KEYSTORE, PTZ_STOREPASS, PTZ_KEY_ALIAS.
-"""
+"""Build with JDK 17, Android SDK 35 and Gradle 8.11.1. Signing secrets stay in env."""
 from pathlib import Path
-import os, subprocess, zipfile
+import os, shutil, subprocess
 
 ROOT = Path(__file__).resolve().parent
-JAVA = Path(os.environ['JAVA_HOME']) / 'bin'
-SDK = Path(os.environ['ANDROID_SDK_ROOT'])
-TOOLS = SDK / 'build-tools' / '35.0.0'
-ANDROID = SDK / 'platforms' / 'android-35' / 'android.jar'
-BUILD = Path(os.environ.get('PTZ_BUILD_DIR', ROOT / 'build')).resolve()
-BUILD.mkdir(parents=True, exist_ok=True)
-for name in ['classes', 'dex']:
-    (BUILD / name).mkdir(exist_ok=True)
-
-def run(*args):
-    subprocess.run([str(x) for x in args], check=True, cwd=ROOT)
-
-run(TOOLS/'aapt2.exe', 'compile', '--dir', ROOT/'res', '-o', BUILD/'resources.zip')
-run(TOOLS/'aapt2.exe', 'link', '-o', BUILD/'unsigned.apk', '-I', ANDROID,
-    '--manifest', ROOT/'AndroidManifest.xml', '-A', ROOT/'assets', BUILD/'resources.zip')
-run(JAVA/'javac.exe', '-encoding', 'UTF-8', '--release', '8',
-    '-classpath', ANDROID, '-d', BUILD/'classes', *sorted((ROOT/'src').rglob('*.java')))
-classes = sorted((BUILD/'classes').rglob('*.class'))
-with zipfile.ZipFile(BUILD/'classes.jar', 'w') as jar:
-    for entry in classes:
-        jar.write(entry, entry.relative_to(BUILD/'classes').as_posix())
-run(JAVA/'java.exe', '-cp', TOOLS/'lib/d8.jar', 'com.android.tools.r8.D8',
-    '--lib', ANDROID, '--min-api', '26', '--output', BUILD/'dex', BUILD/'classes.jar')
-with zipfile.ZipFile(BUILD/'unsigned.apk', 'a', zipfile.ZIP_DEFLATED) as apk:
-    apk.write(BUILD/'dex/classes.dex', 'classes.dex')
-run(TOOLS/'zipalign.exe', '-f', '-p', '4', BUILD/'unsigned.apk', BUILD/'aligned.apk')
+gradle_home = os.environ.get('GRADLE_HOME')
+gradle = str(Path(gradle_home)/'bin/gradle.bat') if gradle_home else shutil.which('gradle')
+local = ROOT.parent.parent/'android-toolchain/gradle/gradle-8.11.1/bin/gradle.bat'
+if not gradle and local.exists(): gradle = str(local)
+if not gradle: raise SystemExit('Install Gradle 8.11.1 or set GRADLE_HOME.')
+for name in ['JAVA_HOME','ANDROID_SDK_ROOT','PTZ_KEYSTORE','PTZ_STOREPASS']:
+    if not os.environ.get(name): raise SystemExit('Missing environment variable: '+name)
+subprocess.run([gradle, '--no-daemon', '--console=plain', 'assembleRelease'], cwd=ROOT, check=True)
+apk = next((ROOT/'build/outputs/apk/release').glob('*-release.apk'))
 output = Path(os.environ.get('PTZ_APK_OUTPUT', ROOT.parent/'PTZ-Vision-Android.apk')).resolve()
-run(JAVA/'java.exe', '-jar', TOOLS/'lib/apksigner.jar', 'sign', '--ks', os.environ['PTZ_KEYSTORE'],
-    '--ks-key-alias', os.environ.get('PTZ_KEY_ALIAS','ptzvision'), '--ks-pass', 'env:PTZ_STOREPASS',
-    '--key-pass', 'env:PTZ_STOREPASS', '--out', output, BUILD/'aligned.apk')
-run(JAVA/'java.exe', '-jar', TOOLS/'lib/apksigner.jar', 'verify', '--verbose', output)
-run(TOOLS/'zipalign.exe', '-c', '-v', '4', output)
+shutil.copy2(apk,output)
+java = Path(os.environ['JAVA_HOME'])/'bin/java.exe'
+tools = Path(os.environ['ANDROID_SDK_ROOT'])/'build-tools/35.0.0'
+subprocess.run([str(java),'-jar',str(tools/'lib/apksigner.jar'),'verify','--verbose',str(output)],check=True)
+subprocess.run([str(tools/'zipalign.exe'),'-c','4',str(output)],check=True)
 print('APK: '+str(output))
+
