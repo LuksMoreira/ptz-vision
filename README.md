@@ -168,3 +168,6 @@ Atualizações: a opção “Verificar atualizações ao iniciar” fica em Conf
 ## Correções Windows 1.9.8
 Preview desktop até 1920×1080/20 fps com JPEG de maior qualidade. Tracking Runpu compatível é consultado automaticamente e só fica disponível com resposta válida da câmera, usando também as credenciais do preview para o mesmo IP. A detecção não ativa o tracking sozinha. O código Android inclui buffer menor e detecção automática; o APK publicado permanece 1.7.4 até recompilação e assinatura.
 
+
+## Windows 1.9.9 — layouts e touchscreen
+Controladora responsiva, ajustes de altura e largura dos blocos, alvos de toque e preview com opções em um único ícone. O código Android inclui personalização da Controladora por orientação, ordem, largura dos blocos, tamanho dos joysticks e altura do preview. O APK Android continua 1.7.4 enquanto a chave original de assinatura não estiver disponível. Testes visuais e de toque: `node tests/responsive-ui.cjs` com Playwright instalado e Chrome (ou `PTZ_CHROME`).

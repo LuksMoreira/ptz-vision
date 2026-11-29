@@ -21,3 +21,5 @@ preview.json
 remote.json
 
 updates.json
+
+/android/.gradle/
