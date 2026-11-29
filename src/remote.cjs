@@ -103,7 +103,7 @@ class RemoteControl {
       return answer(200,existing.approved?{state:'approved',encrypted:existing.approved}:{state:'pending'});
     }
     if(req.method!=='POST'||url.pathname!=='/pair/start')return answer(404,{error:'Recurso indisponível.'});
-    if(!state.open)return answer(403,{error:'No PC, abra Configurações e clique em Parear celular.'});
+    if(!state.open)return answer(403,{error:'No PC, abra Configurações e clique em Permitir pareamento.'});
     if(existing||this.pairs.size>=12)return answer(429,{error:'Há solicitações pendentes. Abra o pareamento novamente no PC.'});
     const encoded=url.searchParams.get('public');
     if(!/^[A-Za-z0-9_-]{340,450}$/.test(encoded||''))return answer(400,{error:'Chave de pareamento inválida.'});

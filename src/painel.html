@@ -548,7 +548,8 @@ input[type=range]{min-height:44px;touch-action:none}
         <label for="port">Porta da câmera</label>
         <input id="port" name="port" type="number" min="1" max="65535" required>
       </div>
-      <div class="field" data-connection="pc" hidden><label for="pcKey">Chave do outro computador</label><input id="pcKey" name="pcKey" type="password" maxlength="64" autocomplete="off" spellcheck="false"><small>No computador ligado à câmera, ative o acesso remoto nas Configurações e copie a chave. Deixe vazio para manter a chave salva deste IP e porta. O vídeo pode ser configurado separadamente por URL na aba Live.</small></div>
+      <div class="field" data-connection="pc" hidden><button type="button" id="pcSearch">Buscar computadores na rede</button><select id="pcComputers" aria-label="Computadores encontrados" hidden></select><button type="button" id="pcConnect" disabled>Conectar</button><button type="button" id="pcCancel" hidden>Cancelar pareamento</button><p id="pcStatus" role="status">Busque e selecione um computador.</p></div>
+      <div class="field" data-connection="pc" hidden><details><summary>Conexão manual (opcional)</summary><label for="pcKey">Chave do outro computador</label><input id="pcKey" name="pcKey" type="password" maxlength="64" autocomplete="off" spellcheck="false"><small>No computador ligado à câmera, ative o acesso remoto nas Configurações e copie a chave. Deixe vazio para manter a chave salva deste IP e porta. O vídeo pode ser configurado separadamente por URL na aba Live.</small></details></div>
       <div class="field" data-connection="visca-sony" hidden>
         <label for="localPort">Porta UDP local (0 para automática)</label>
         <input id="localPort" name="localPort" type="number" min="0" max="65535" value="52381" required>
@@ -589,13 +590,13 @@ input[type=range]{min-height:44px;touch-action:none}
       <p id="remoteState" role="status">Acesso desativado.</p>
       <div class="modes" style="margin:14px 0"><button type="button" id="remoteToggle">Ativar acesso remoto</button><button type="button" id="remoteRotate" hidden>Trocar chave</button></div>
       <div id="remoteInstructions" hidden>
-        <button type="button" id="remotePair">Parear celular</button>
+        <button type="button" id="remotePair">Permitir pareamento</button>
         <p id="remotePairStatus" role="status"></p>
         <div id="remotePairRequests" class="modes"></div>
         <label>IP deste computador<input id="remoteAddresses" readonly autocomplete="off"></label>
         <label>Porta<input id="remotePort" readonly></label>
-        <label>Chave de conexão<input id="remoteKey" readonly autocomplete="off" style="font-family:monospace;font-size:12px;user-select:text"></label>
-        <p>Em outro PC, selecione <strong>Outro computador · PTZ Vision</strong> e informe IP, porta e chave. No Android, use <strong>Buscar computadores na rede</strong>. Confira se o número mostrado no celular coincide com o pedido neste painel antes de autorizar. IP, porta e chave continuam disponíveis para conexão manual.</p>
+        <details><summary>Chave manual (avançado)</summary><label>Chave de conexão<input id="remoteKey" readonly autocomplete="off" style="font-family:monospace;font-size:12px;user-select:text"></label></details>
+        <p>Em outro PC, selecione <strong>Outro computador · PTZ Vision</strong>, busque na rede e clique em <strong>Parear e conectar</strong>. No Android, use <strong>Buscar computadores na rede</strong>. Confira se o número mostrado no celular coincide com o pedido neste painel antes de autorizar. IP, porta e chave continuam disponíveis para conexão manual.</p>
       </div>
     </div>
 <div id="updatesPanel" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border,var(--line))">
@@ -618,6 +619,7 @@ input[type=range]{min-height:44px;touch-action:none}
     <span class="status" id="status">Consultando câmera…</span>
   </footer>
 </main>
+<script src="/pc-ui.js"></script>
 <script src="/axis-magnet.js"></script>
 <script src="/layout-editor.js"></script>
 <script src="/live-ui.js"></script>
@@ -1858,13 +1860,13 @@ $('#remoteToggle').onclick=()=>show(enabled?'disable':'enable');$('#remoteRotate
     approve.type='button';approve.textContent='Autorizar '+code;
     approve.onclick=async()=>{
      approve.disabled=true;
-     try{render(await pair('/remote/pair?approve='+id,'POST'));status.textContent='Celular autorizado.';}
+     try{render(await pair('/remote/pair?approve='+id,'POST'));status.textContent='Dispositivo autorizado.';}
      catch(error){status.textContent=error.message;approve.disabled=false;}
     };
     return approve;
    }));
   }
-  status.textContent=data.open?'Pareamento aberto por até dois minutos. Compare o número no celular antes de autorizar.':'Pareamento encerrado.';
+  status.textContent=data.open?'Pareamento aberto por até dois minutos. Compare o código no dispositivo antes de autorizar.':'Pareamento encerrado.';
   if(data.open)timer=setTimeout(refresh,1000);
  }
  async function refresh(){try{render(await pair('/remote/pair'));}catch(error){status.textContent=error.message;}}
@@ -1916,3 +1918,5 @@ call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
 </script><style>@media(min-width:981px) and (max-height:760px){#controllerPresets button{min-height:44px;padding:2px 4px;font-size:.85rem;line-height:1.15}#controllerDeck .controller-preset-actions button{padding:4px;font-size:.85rem}#controllerDeck .controller-preview-stage{min-height:72px}#controllerDeck [data-controller-block=preview]{min-height:72px}}</style>
 
 <style>#controllerView:fullscreen [data-controller-block],#controllerView.is-expanded [data-controller-block]{--custom-block-height:0px!important}</style>
+
+<style>#settingsView summary{min-height:44px;display:flex;align-items:center;cursor:pointer}#pcComputers{max-width:100%}</style>

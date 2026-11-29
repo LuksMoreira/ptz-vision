@@ -16,6 +16,9 @@ const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCA
 const settingsFile = path.join(settingsDir, 'config.json');
 const {PcClient,validTarget} = require('./pc-client.cjs');
 const pcClient = new PcClient(settingsDir);
+const {PcPair,discoverComputers}=require('./pc-pair.cjs');
+const pcPair=new PcPair(pcClient);
+let pcDiscovery;
 const liveProfile = new LiveProfile(settingsDir);
 const liveReady = liveProfile.load();
 // Retain the startup error for the preview API without crashing camera controls.
@@ -358,6 +361,17 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     const liveUrl = new URL(req.url, origin);
+    if(liveUrl.pathname.startsWith('/pc/')){
+      if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin)||(req.method==='POST'&&req.headers.origin!==origin))return json(403,{});
+      if(req.method==='POST'&&liveUrl.pathname==='/pc/discover'){
+        if(!pcDiscovery)pcDiscovery=discoverComputers({ports:[Number(liveUrl.searchParams.get('port'))]}).finally(()=>{pcDiscovery=null;});
+        return json(200,await pcDiscovery);
+      }
+      if(req.method==='POST'&&liveUrl.pathname==='/pc/pair/start')return json(200,await pcPair.start({host:liveUrl.searchParams.get('host'),port:Number(liveUrl.searchParams.get('port'))}));
+      if(req.method==='GET'&&liveUrl.pathname==='/pc/pair/status')return json(200,await pcPair.poll(liveUrl.searchParams.get('id')));
+      if(req.method==='POST'&&liveUrl.pathname==='/pc/pair/cancel')return json(200,pcPair.cancel());
+      return json(404,{});
+    }
     const pcPaths=new Set(['/status','/presets','/presets/recall','/presets/delete','/joystick','/stop','/release','/move','/focus','/tracking']);
     if(connection.mode==='pc'&&pcPaths.has(liveUrl.pathname)){
       if(req.headers['x-ptz-relayed'])return json(409,{error:'O computador remoto precisa controlar uma câmera diretamente.'});
@@ -390,7 +404,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
     }
-    if (req.method === 'GET' && ['/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
+    if (req.method === 'GET' && ['/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
       const file=await fs.promises.readFile(path.join(__dirname,req.url.slice(1)));
       res.writeHead(200,{'Content-Type':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
       return res.end(file);
