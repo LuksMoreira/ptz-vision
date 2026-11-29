@@ -1,12 +1,18 @@
-## Atualização Windows 1.9.5 / Android 1.7.2
+## Descoberta automática na rede
+
+Use **Buscar câmeras na rede**, escolha um protocolo encontrado e salve. A busca verifica ONVIF (WS-Discovery), VISCA TCP (5678/1259), VISCA UDP (1259), VISCA Sony (52381) e procura vídeo RTSP H.264 por ONVIF e caminhos compatíveis nas portas 554/8554. O preview é preenchido com um endereço confirmado, sem mover a câmera. Usa as redes IPv4 privadas locais; protocolos proprietários, portas personalizadas e redes com isolamento podem exigir configuração manual. Credenciais não são adivinhadas nem incorporadas ao app.
+
+Android 1.7.3 usa a mesma assinatura da 1.7.2. Instale por cima para manter os dados. Para versões até 1.7.1, anote as configurações e reinstale.
+
+## Atualização Windows 1.9.6 / Android 1.7.3
 
 Velocidades na Live, descoberta VISCA UDP e preview móvel com frames menores e tolerância a pausas. Tracking nativo exige habilitar Runpu e informar as credenciais da câmera; pelo PC usa as credenciais locais do serviço.
 
-**Android 1.7.2: nova assinatura.** A chave antiga não estava disponível. Anote as configurações, desinstale o app anterior e instale este APK. A nova chave fica privada, fora do repositório.
+**Assinatura Android:** mudou na 1.7.2; a 1.7.3 preserva essa nova assinatura. A chave fica privada, fora do repositório.
 
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.9.5 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.5).
+**Versão atual:** [PTZ Vision 1.9.6 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.6).
 
 Para conectar o Android sem digitar a chave, abra **Parear celular** no PC, use **Buscar computadores na rede** no Android e autorize no PC o número exibido no celular.
 

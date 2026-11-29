@@ -974,15 +974,15 @@ section{background:var(--surface);border-color:var(--border);box-shadow:5px 7px 
   const discoveryButton=document.querySelector('#discoverCameras');
   const discoveryList=document.querySelector('#discoveredCameras');
   const discoveryStatus=document.querySelector('#discoveryStatus');
-  let discoveredCameras=[];
+  let discoveredCameras=[],discoveredVideo=null;
   discoveryButton.onclick=async()=>{
     discoveryButton.disabled=true;
     discoveryList.hidden=discoveryList.labels[0].hidden=true;
-    discoveryStatus.textContent='Buscando VISCA UDP, VISCA Sony e ONVIF…';
+    discoveryStatus.textContent='Buscando ONVIF, VISCA TCP, UDP, Sony e vídeo RTSP…';
     try {
       ({cameras:discoveredCameras}=await request('/discover',true));
       discoveryList.replaceChildren(new Option('Selecione uma câmera',''),...discoveredCameras.map((camera,index)=>
-        new Option(camera.host+':'+camera.port+' · '+(protocolNames[camera.mode]||'ONVIF'),String(index))));
+        new Option(camera.host+':'+camera.port+' · '+(protocolNames[camera.mode]||'ONVIF')+(camera.streamUrl?' · vídeo encontrado':''),String(index))));
       discoveryList.hidden=discoveryList.labels[0].hidden=!discoveredCameras.length;
       discoveryStatus.textContent=discoveredCameras.length ? 'Selecione o protocolo oferecido pela câmera.' : 'Nenhuma câmera respondeu. Informe o IP e a porta manualmente.';
     } catch (error) { discoveryStatus.textContent=error.message; }
@@ -999,6 +999,10 @@ section{background:var(--surface);border-color:var(--border);box-shadow:5px 7px 
     settingsForm.elements.secure.checked=camera.secure;
     settingsForm.elements.profile.value='';
     if(camera.mode==='visca-sony')settingsForm.elements.localPort.value=camera.localPort??0;
+    discoveredVideo=camera.streamUrl?{host:camera.host,url:camera.streamUrl}:null;
+    settingsForm.elements.runpu.checked=camera.runpu===true;
+    if(camera.streamUrl){streamUri.value=camera.streamUrl;streamUri.hidden=false;}
+    discoveryStatus.textContent=camera.streamUrl?'Controle e vídeo detectados. Salve para usar o preview.':'Controle detectado. O vídeo exige RTSP ou ONVIF compatível.';
   };
   detectRtsp.onclick = async () => {
     detectRtsp.disabled = true;
@@ -1097,6 +1101,7 @@ section{background:var(--surface);border-color:var(--border);box-shadow:5px 7px 
     event.preventDefault();
     if (saving || presetBusy || changingMode) return;
     const query = new URLSearchParams(new FormData(settingsForm));
+    if(discoveredVideo?.host===cameraInput.value.trim())query.set('previewUrl',discoveredVideo.url);
     saving = true;
     const submit = settingsForm.querySelector('button[type=submit]');
     submit.disabled = true;

@@ -1,1 +1,1 @@
-17fa03ccc658ca7f4a210cc43ed28608311edd4ae27a4abf10f79ec06db0fd2e  PTZ-Vision-Android.apk
+24fe2146884fa96ecc7445eeb21d976540112115b842681eea3edfc099806669  PTZ-Vision-Android.apk

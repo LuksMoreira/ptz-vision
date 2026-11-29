@@ -2,7 +2,7 @@ const dgram = require('node:dgram');
 const os = require('node:os');
 const net = require('node:net');
 
-async function discoverVisca(seeds = []) {
+function localHosts(seeds = []) {
   const hosts = new Set(seeds.filter(net.isIPv4));
   for (const item of Object.values(os.networkInterfaces()).flat()) {
     if (item.internal || item.family !== 'IPv4') continue;
@@ -17,6 +17,10 @@ async function discoverVisca(seeds = []) {
     }
   }
   const targets = [...hosts].slice(0,1024);
+  return targets;
+}
+async function discoverVisca(seeds = []) {
+  const targets=localHosts(seeds),hosts=new Set(targets);
   if (!targets.length) return [];
   return new Promise((resolve,reject) => {
     const socket = dgram.createSocket('udp4');
@@ -55,4 +59,51 @@ async function discoverVisca(seeds = []) {
   });
 }
 
-module.exports = { discoverVisca };
+function position(payload){
+  return payload.length===11&&payload[0]===0x90&&payload[1]===0x50&&payload[10]===255&&[...payload.subarray(2,10)].every(n=>n<16);
+}
+function probeTcp(host,port){
+  return new Promise(resolve=>{
+    const socket=net.createConnection({host,port}),timer=setTimeout(()=>finish(null),650);let data=Buffer.alloc(0),done=false;
+    function finish(value){if(done)return;done=true;clearTimeout(timer);socket.destroy();resolve(value);}
+    socket.setTimeout(200,()=>finish(null));
+    socket.on('connect',()=>{socket.setTimeout(400);socket.write(Buffer.from('81090612ff','hex'));});
+    socket.on('error',()=>finish(null));socket.on('close',()=>finish(null));
+    socket.on('data',chunk=>{
+      data=Buffer.concat([data,chunk]);if(data.length>64)return finish(null);
+      let end;while((end=data.indexOf(255))>=0){const frame=data.subarray(0,end+1);data=data.subarray(end+1);if(position(frame))return finish({host,port,mode:'visca-tcp'});}
+    });
+  });
+}
+async function discoverTcp(seeds=[]){
+  const jobs=localHosts(seeds).flatMap(host=>[5678,1259].map(port=>({host,port}))),found=[];let index=0;
+  await Promise.all(Array.from({length:32},async()=>{while(index<jobs.length){const {host,port}=jobs[index++];const camera=await probeTcp(host,port);if(camera)found.push(camera);}}));
+  return found;
+}
+function describeRtsp(url){
+  const parsed=new URL(url);
+  if(parsed.protocol!=='rtsp:'||!net.isIPv4(parsed.hostname)||parsed.username||parsed.password)return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const socket=net.createConnection({host:parsed.hostname,port:Number(parsed.port)||554});let data=Buffer.alloc(0),done=false;
+    const timer=setTimeout(()=>finish(false),1500);
+    function finish(value){if(done)return;done=true;clearTimeout(timer);socket.destroy();resolve(value);}
+    socket.setTimeout(700,()=>finish(false));socket.on('error',()=>finish(false));socket.on('close',()=>finish(false));
+    socket.on('connect',()=>socket.write(`DESCRIBE ${url} RTSP/1.0\r\nCSeq: 1\r\nAccept: application/sdp\r\nUser-Agent: PTZ-Vision\r\n\r\n`));
+    socket.on('data',chunk=>{
+      data=Buffer.concat([data,chunk]);if(data.length>81920)return finish(false);
+      const boundary=data.indexOf('\r\n\r\n');if(boundary<0)return;
+      const header=data.subarray(0,boundary).toString('utf8');if(!/^RTSP\/1\.0 200\b/.test(header))return finish(false);
+      const size=Number(/^Content-Length:\s*(\d+)/im.exec(header)?.[1]);if(!size||size>65536)return finish(false);
+      if(data.length>=boundary+4+size){const sdp=data.subarray(boundary+4,boundary+4+size).toString('utf8');finish(/(?:^|\r?\n)m=video\s/.test(sdp)&&/^a=rtpmap:\d+\s+H264\//im.test(sdp));}
+    });
+  });
+}
+async function discoverRtsp(host){
+  const end=Date.now()+7000;
+  for(const port of [554,8554])for(const path of ['/stream2','/stream1','/Streaming/Channels/102','/cam/realmonitor?channel=1&subtype=1','/live/av0','/h264/ch1/sub/av_stream','/live']){
+    if(Date.now()>end)return '';
+    const url=`rtsp://${host}:${port}${path}`;if(await describeRtsp(url))return url;
+  }
+  return '';
+}
+module.exports = { discoverVisca,discoverTcp,discoverRtsp,describeRtsp,probeTcp };

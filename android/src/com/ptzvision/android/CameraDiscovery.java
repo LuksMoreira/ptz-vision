@@ -22,6 +22,9 @@ final class CameraDiscovery {
     private static final String DISCOVERY = "http://schemas.xmlsoap.org/ws/2005/04/discovery";
 
     static JSONObject scan(Context context) throws Exception {
+        java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.Future<java.util.List<ViscaDiscovery.Camera>> udp=workers.submit(()->ViscaDiscovery.scan());
+        java.util.concurrent.Future<java.util.List<ViscaDiscovery.Camera>> tcp=workers.submit(()->ViscaDiscovery.scanTcp());
         WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         WifiManager.MulticastLock lock = wifi == null ? null : wifi.createMulticastLock("PTZ Vision");
         if (lock != null) lock.acquire();
@@ -52,13 +55,31 @@ final class CameraDiscovery {
             if (lock != null && lock.isHeld()) lock.release();
         }
         try {
-            for (ViscaDiscovery.Camera camera : ViscaDiscovery.scan()) {
-                found.put(camera.host + ":" + camera.port, new JSONObject().put("host", camera.host)
+            java.util.List<ViscaDiscovery.Camera> cameras=new java.util.ArrayList<>();
+            try{cameras.addAll(udp.get());}catch(Exception ignored){}
+            try{cameras.addAll(tcp.get());}catch(Exception ignored){}
+            for (ViscaDiscovery.Camera camera : cameras) {
+                found.put(camera.mode + ":" + camera.host + ":" + camera.port, new JSONObject().put("host", camera.host)
                     .put("port", camera.port).put("mode", camera.mode).put("localPort", 0));
             }
         } catch (Exception unavailable) {
             if (found.isEmpty()) throw unavailable;
-        }
+        } finally {workers.shutdownNow();}
+        java.util.concurrent.ExecutorService videoWorkers=java.util.concurrent.Executors.newFixedThreadPool(4);
+        Map<String,java.util.concurrent.Future<String>> video=new LinkedHashMap<>();
+        try{
+            for(JSONObject camera:found.values()){
+                String host=camera.getString("host");if(video.containsKey(host)||video.size()>=8)continue;
+                String endpoint=camera.optString("endpoint","/onvif/device_service");
+                int httpPort="onvif".equals(camera.optString("mode"))?camera.getInt("port"):80;
+                video.put(host,videoWorkers.submit(()->NetworkVideo.find(host,endpoint,httpPort,camera.optBoolean("secure"),"","")));
+            }
+            for(JSONObject camera:found.values()){
+                java.util.concurrent.Future<String> task=video.get(camera.getString("host"));
+                if(task==null)continue;
+                String stream=task.get();if(!stream.isEmpty())camera.put("streamUrl",stream);
+            }
+        }finally{videoWorkers.shutdownNow();}
         return new JSONObject().put("cameras", new JSONArray(found.values()));
     }
 

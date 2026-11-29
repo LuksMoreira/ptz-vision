@@ -107,8 +107,8 @@ final class Controller {
         if(connection.optString("mode").equals("pc"))throw new IOException("Controle pelo computador ativo. O vídeo da câmera USB continua no OBS; este modo transmite os comandos PTZ.");
         String source=connection.optString("streamUrl","").trim();
         if(source.isEmpty()){
-            if(onvif==null)throw new IOException("Informe a URL RTSP nas configurações do vídeo.");
-            source=onvif.stream();
+            source=NetworkVideo.find(connection.getString("host"),connection.optString("endpoint","/onvif/device_service"),onvif==null?80:connection.getInt("port"),connection.optBoolean("secure"),connection.optString("username"),password);
+            if(source.isEmpty())throw new IOException("Não foi encontrado vídeo RTSP H.264. Confira credenciais e habilite um stream H.264 na câmera.");
         }
         java.net.URI uri=new java.net.URI(source);
         if(!"rtsp".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||!uri.getHost().equals(connection.optString("host")))throw new IOException("Use uma URL rtsp:// com o mesmo IP da câmera configurada.");
@@ -187,6 +187,17 @@ final class Controller {
             String pw=param(u,"password");
             if(pw.isEmpty()&&!connection.optString("mode").equals("pc")&&host.equals(connection.optString("host"))&&param(u,"username").equals(connection.optString("username")))pw=password;
             if(param(u,"clearPassword").equals("true"))pw="";
+            if(!moving.isEmpty())stop();
+            if(stream.isEmpty()&&!mode.equals("onvif")){
+                String detected=NetworkVideo.find(host,"/onvif/device_service",80,false,param(u,"username"),pw);
+                if(!detected.isEmpty())next.put("streamUrl",detected);
+            }
+            if(!next.optBoolean("runpu")&&(!prefs.contains("state")||!host.equals(connection.optString("host")))){
+                try{
+                    String track=new CameraHttp(param(u,"username"),pw).request("http://"+host+"/cgi-bin/param.cgi?get_aimode",null,null);
+                    if(track.matches("(?s).*get_aimode=(Off|Single_Track|Frame_Track).*"))next.put("runpu",true);
+                }catch(Exception unsupported){}
+            }
             if(!moving.isEmpty())stop();save(next,presets,pw);connection=next;password=pw;driver();return settings();
         }
         if(path.equals("/move")){
@@ -255,3 +266,4 @@ final class Controller {
     }
     static String message(Exception e){return e instanceof java.net.SocketTimeoutException?"Sem resposta da câmera. Confira IP, porta e Wi-Fi.":e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
 }
+

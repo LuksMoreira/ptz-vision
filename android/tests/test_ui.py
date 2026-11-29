@@ -16,7 +16,7 @@ with sync_playwright() as p:
  if(post){testConnection=Object.fromEntries(u.searchParams);testConnection.port=Number(testConnection.port);testConnection.runpu=testConnection.runpu==='true';testConfigured=true;}
  data={camera:testConnection.host,id:testConnection.host,connection:testConnection,configured:testConfigured};
  }else if(u.pathname==='/status') data={camera:testConnection.host,id:testConnection.host,connection:testConnection,ptz:true,axes:[true,true,true,true],focus:'manual',tracking:testTracking,presetSupport:true};
- else if(u.pathname==='/discover')data={cameras:[{host:'192.168.1.58',port:1259,mode:'visca-udp'},{host:'192.168.1.58',port:52381,mode:'visca-sony',localPort:0}]};
+ else if(u.pathname==='/discover')data={cameras:[{host:'192.168.1.58',port:1259,mode:'visca-udp',streamUrl:'rtsp://192.168.1.58:554/stream2'},{host:'192.168.1.58',port:52381,mode:'visca-sony',localPort:0},{host:'192.168.1.58',port:5678,mode:'visca-tcp'}]};
  else if(u.pathname==='/presets')data={camera:testConnection.host,presets:[]};
  else if(u.pathname==='/tracking'){testTracking=u.searchParams.get('mode');data={tracking:testTracking};}
  else if(u.pathname==='/stream')data={uri:'rtsp://192.168.1.100:554/onvif'};
@@ -81,6 +81,15 @@ with sync_playwright() as p:
    b=page.locator(selector).bounding_box();assert b['x']>=0 and b['y']>=0 and b['x']+b['width']<=width+1 and b['y']+b['height']<=height+1,(width,height,selector,b)
  page.set_viewport_size({'width':1067,'height':667});page.locator('#openSettings').click();page.wait_for_timeout(100)
  assert page.locator('#settingsSheet').is_visible()
+ page.locator('#discoverCameras').click();page.locator('#discoveredCameras').wait_for(state='visible')
+ page.locator('#discoveredCameras').select_option('0')
+ assert page.locator('#host').input_value()=='192.168.1.58'
+ assert page.locator('#mode').input_value()=='visca-udp'
+ assert page.locator('#port').input_value()=='1259'
+ assert page.locator('#streamUrl').input_value()=='rtsp://192.168.1.58:554/stream2'
+ page.locator('#host').fill('192.168.1.100')
+ page.locator('#runpuStream').click()
+ assert page.locator('#streamUrl').input_value()=='rtsp://192.168.1.100:554/stream2'
  assert page.locator('#panStick').get_attribute('aria-disabled')=='true'
  page.locator('#mode').select_option('onvif');assert page.locator('#endpoint').is_visible();assert page.locator('#port').input_value()=='80'
  page.locator('#password').fill('test-password');page.locator('#settingsForm button[type=submit]').click();page.wait_for_timeout(300)

@@ -55,7 +55,7 @@ public final class CameraHttp {
         }
         throw new IOException("Falha na autenticação da câmera.");
     }
-    private String authorization(String challenge,String method,String uri)throws Exception{
+    String authorization(String challenge,String method,String uri)throws Exception{
         if(challenge!=null&&challenge.regionMatches(true,0,"Basic ",0,6))
             return "Basic "+Base64.getEncoder().encodeToString((user+":"+password).getBytes(StandardCharsets.UTF_8));
         if(challenge==null||!challenge.regionMatches(true,0,"Digest ",0,7))throw new IOException("A câmera não oferece autenticação HTTP compatível.");

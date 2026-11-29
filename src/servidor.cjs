@@ -9,7 +9,7 @@ const { randomUUID } = require('node:crypto');
 const { bridge, viscaTransport, uvcDriver, onvifDriver } = require('./conexoes.cjs');
 const { readVector, panPacket, zoomPacket } = require('./joystick.cjs');
 const { LiveProfile, LivePreview, secret } = require('./live.cjs');
-const { discoverVisca } = require('./discovery.cjs');
+const { discoverVisca,discoverTcp,discoverRtsp,describeRtsp } = require('./discovery.cjs');
 const run = promisify(execFile);
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
@@ -47,9 +47,23 @@ function discoverCameras() {
       Discovery.off('device',found);
       Discovery.off('error',ignoreMalformedReply);
     });
-  discoveryPending = Promise.all([onvif,discoverVisca([connection.host])])
-    .then(([,visca])=>({cameras:[...visca,...cameras.values()]
-      .sort((a,b)=>a.host.localeCompare(b.host,'en',{numeric:true})||a.port-b.port)}))
+  discoveryPending = Promise.all([onvif,discoverVisca([connection.host]),discoverTcp([connection.host])])
+    .then(async ([,udp,tcp])=>{
+      const all=[...udp,...tcp,...cameras.values()],hosts=new Map();
+      for(const camera of all)if(hosts.has(camera.host)||hosts.size<8)hosts.set(camera.host,camera);
+      await Promise.all([...hosts].map(async([host,camera])=>{
+        let streamUrl='';
+        if(camera.mode==='onvif')try{
+          const temporary=onvifDriver(camera);
+          try{const uri=new URL(await temporary.stream());if(uri.protocol==='rtsp:'&&uri.hostname===host){uri.username='';uri.password='';if(await describeRtsp(uri.href))streamUrl=uri.href;}}finally{if(temporary.close)await temporary.close().catch(()=>{});}
+        }catch{}
+        if(!streamUrl)streamUrl=await discoverRtsp(host);
+        let runpu=false;
+        try{runpu=/^get_aimode=(Off|Single_Track|Frame_Track)\b/m.test(await cgi('param.cgi?get_aimode',host));}catch{}
+        for(const item of all)if(item.host===host){if(streamUrl)item.streamUrl=streamUrl;item.runpu=runpu;}
+      }));
+      return {cameras:all.sort((a,b)=>a.host.localeCompare(b.host,'en',{numeric:true})||a.port-b.port)};
+    })
     .finally(()=>{discoveryPending=undefined;});
   return discoveryPending;
 }
@@ -397,7 +411,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/live/start') {
       await liveReady;
-      const useObs = url.searchParams.get('mobile')==='true' && !liveProfile.public().url && connection.mode!=='onvif';
+      if(!liveProfile.public().url&&connection.mode.startsWith('visca-')){
+        const detected=await discoverRtsp(connection.host);
+        if(detected)await liveProfile.save({url:detected,username:'',password:'',transport:'tcp'});
+      }
+      const useObs = url.searchParams.get('mobile')==='true' && !liveProfile.public().url && ['uvc','serial'].includes(connection.mode);
       const source=useObs ? {obsVirtualCamera:true} : await liveProfile.source(()=>serialize(async()=>{
         if(!driver.stream)throw new Error('Informe a URL do vídeo ou selecione ONVIF para consulta automática.');
         return driver.stream();
@@ -459,6 +477,10 @@ const server = http.createServer(async (req, res) => {
         port:fields.port || (!fields.mode ? 5678 : undefined), runpu:fields.runpu === 'true' || !fields.mode,
         secure:fields.secure === 'true' });
       if (!candidate) return json(400, { error:'Verifique o endereço, a porta ou o dispositivo selecionado.' });
+        if(fields.previewUrl){
+          const video=new URL(fields.previewUrl);
+          if(video.protocol!=='rtsp:'||video.hostname!==candidate.host||video.username||video.password)return json(400,{error:'O vídeo detectado deve usar o mesmo IP da câmera.'});
+        }
       const saved = await serialize(async () => {
         if (JSON.stringify(candidate) === JSON.stringify(connection)) return settings();
         if (Object.keys(timers).length) await stopAll();
@@ -469,6 +491,11 @@ const server = http.createServer(async (req, res) => {
         livePreview.stop();
         return settings();
       });
+        if(fields.previewUrl){
+          await liveReady;
+          await liveProfile.save({url:fields.previewUrl,username:'',password:'',transport:'tcp'});
+          livePreview.stop();
+        }
       return json(200, saved);
     }
     if (url.pathname === '/stop') {

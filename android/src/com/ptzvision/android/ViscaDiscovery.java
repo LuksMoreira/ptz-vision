@@ -18,7 +18,7 @@ final class ViscaDiscovery {
         for(int i=2;i<10;i++)if((bytes[offset+i]&255)>15)return false;
         return true;
     }
-    static List<Camera> scan() throws Exception {
+    private static Set<String> networks() throws Exception {
         Set<String> networks=new LinkedHashSet<>();
         Enumeration<NetworkInterface> interfaces=NetworkInterface.getNetworkInterfaces();
         while(interfaces!=null&&interfaces.hasMoreElements()){
@@ -31,6 +31,10 @@ final class ViscaDiscovery {
                 }
             }
         }
+        return networks;
+    }
+    static List<Camera> scan() throws Exception {
+        Set<String> networks=networks();
         Map<String,Camera> found=new LinkedHashMap<>();Set<String> queried=new HashSet<>();
         byte[] raw={(byte)0x81,9,6,0x12,(byte)255};
         byte[] sony={1,0x10,0,5,0,0,0,0,(byte)0x81,9,6,0x12,(byte)255};
@@ -54,5 +58,28 @@ final class ViscaDiscovery {
             }
         }
         return new ArrayList<>(found.values());
+    }
+    static List<Camera> scanTcp() throws Exception {
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(32);
+        List<java.util.concurrent.Future<Camera>> pending=new ArrayList<>();List<Camera> found=new ArrayList<>();
+        try{
+            for(String prefix:networks())for(int i=1;i<255;i++)for(int port:new int[]{5678,1259}){
+                final String host=prefix+i;final int targetPort=port;
+                pending.add(pool.submit(()->{
+                    try(Socket socket=new Socket()){
+                        socket.connect(new InetSocketAddress(host,targetPort),180);socket.setSoTimeout(400);
+                        socket.getOutputStream().write(new byte[]{(byte)0x81,9,6,0x12,(byte)255});
+                        java.io.ByteArrayOutputStream frame=new java.io.ByteArrayOutputStream();int b;
+                        long deadline=System.nanoTime()+800000000L;
+                        while(System.nanoTime()<deadline&&frame.size()<64&&(b=socket.getInputStream().read())!=-1){
+                            frame.write(b);if(b==255){byte[] bytes=frame.toByteArray();if(position(bytes,0,bytes.length))return new Camera(host,targetPort,"visca-tcp");frame.reset();}
+                        }
+                    }catch(Exception unavailable){}
+                    return null;
+                }));
+            }
+            for(java.util.concurrent.Future<Camera> result:pending){Camera camera=result.get();if(camera!=null)found.add(camera);}
+        }finally{pool.shutdownNow();}
+        return found;
     }
 }

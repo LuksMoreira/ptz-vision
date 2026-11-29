@@ -1,4 +1,4 @@
-PTZ VISION ANDROID 1.7.2 — LENOVO TAB P11
+PTZ VISION ANDROID 1.7.3 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.
@@ -98,3 +98,9 @@ Novidades 1.7.2
 - Velocidade ajustável na Live e sincronizada com a Controladora.
 - Preview pelo PC com identificação de frames e mais tolerância a oscilações da rede.
 - Tracking nativo requer Habilitar tracking Runpu e usuário/senha da câmera; via PC, usa a configuração do computador.
+
+Novidades 1.7.3
+- Descoberta ONVIF, VISCA TCP, UDP e Sony nas portas padrão.
+- Consulta ONVIF e teste RTSP para preencher o vídeo H.264 automaticamente.
+- Ao salvar sem URL de vídeo, repete a consulta com as credenciais informadas.
+- A versão 1.7.3 atualiza por cima da 1.7.2, preservando os dados.
