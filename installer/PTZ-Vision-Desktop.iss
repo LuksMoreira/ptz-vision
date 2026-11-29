@@ -1,5 +1,5 @@
 #ifndef PackageVersion
-  #define PackageVersion "1.9.4"
+  #define PackageVersion "1.9.5"
 #endif
 
 [Setup]
@@ -66,3 +66,4 @@ begin
                SW_HIDE, ewWaitUntilTerminated, ExitCode)) or (not HasWebViewRuntime) then
     Result := CustomMessage('WebViewFailed');
 end;
+

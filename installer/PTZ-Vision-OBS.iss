@@ -1,5 +1,5 @@
 #ifndef PackageVersion
-  #define PackageVersion "1.9.4"
+  #define PackageVersion "1.9.5"
 #endif
 
 [Setup]
@@ -36,3 +36,4 @@ english.FinishedLabelNoIcons=PTZ Vision was installed. In OBS Studio, select Doc
 
 [Files]
 Source: "{#PluginSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+

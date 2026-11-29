@@ -46,8 +46,18 @@ final class CameraDiscovery {
                 try { socket.receive(response); } catch (SocketTimeoutException done) { break; }
                 try { parseReply(response, found); } catch (Exception malformedReply) { /* Ignore unrelated UDP traffic. */ }
             }
+        } catch (Exception unavailable) {
+            // Continue with unicast VISCA even when Wi-Fi multicast is blocked.
         } finally {
             if (lock != null && lock.isHeld()) lock.release();
+        }
+        try {
+            for (ViscaDiscovery.Camera camera : ViscaDiscovery.scan()) {
+                found.put(camera.host + ":" + camera.port, new JSONObject().put("host", camera.host)
+                    .put("port", camera.port).put("mode", camera.mode).put("localPort", 0));
+            }
+        } catch (Exception unavailable) {
+            if (found.isEmpty()) throw unavailable;
         }
         return new JSONObject().put("cameras", new JSONArray(found.values()));
     }
@@ -74,8 +84,9 @@ final class CameraDiscovery {
                     || url.getRawQuery() != null || url.getRawFragment() != null || port == 0 || port > 65535) continue;
                 if (port < 0) port = secure ? 443 : 80;
                 found.put(sender + ":" + port + path, new JSONObject().put("host", sender)
-                    .put("port", port).put("endpoint", path).put("secure", secure));
+                    .put("port", port).put("mode", "onvif").put("endpoint", path).put("secure", secure));
             }
         }
     }
 }
+

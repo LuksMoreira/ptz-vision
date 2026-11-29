@@ -56,7 +56,9 @@ public final class CameraHttp {
         throw new IOException("Falha na autenticação da câmera.");
     }
     private String authorization(String challenge,String method,String uri)throws Exception{
-        if(challenge==null||!challenge.regionMatches(true,0,"Digest ",0,7))throw new IOException("A câmera não oferece autenticação HTTP Digest compatível.");
+        if(challenge!=null&&challenge.regionMatches(true,0,"Basic ",0,6))
+            return "Basic "+Base64.getEncoder().encodeToString((user+":"+password).getBytes(StandardCharsets.UTF_8));
+        if(challenge==null||!challenge.regionMatches(true,0,"Digest ",0,7))throw new IOException("A câmera não oferece autenticação HTTP compatível.");
         Map<String,String> fields=new HashMap<>();
         Matcher m=Pattern.compile("(\\w+)=(?:\"([^\"]*)\"|([^,\\s]+))").matcher(challenge.substring(7));
         while(m.find())fields.put(m.group(1).toLowerCase(Locale.ROOT),m.group(2)!=null?m.group(2):m.group(3));
@@ -77,3 +79,4 @@ public final class CameraHttp {
     }
     private static String quote(String s){return s.replace("\\","\\\\").replace("\"","\\\"").replace("\r","").replace("\n","");}
 }
+

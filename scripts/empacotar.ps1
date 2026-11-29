@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Runtime,
     [string]$OutDir,
     [string]$NodeLicense,
@@ -6,7 +6,7 @@
     [string]$DesktopSdk,
     [string]$WebViewBootstrapper,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$SetupVersion = '1.9.4'
+    [string]$SetupVersion = '1.9.5'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -38,7 +38,7 @@ $bin = Join-Path $obs 'ptz-vision/bin/64bit'
 $desktop = Join-Path $stage 'desktop'
 New-Item -ItemType Directory -Path $data,$bin,$desktop -Force | Out-Null
 foreach ($destination in @($data, $desktop)) {
-    Copy-Item -LiteralPath "$root/src/servidor.cjs","$root/src/remote.cjs","$root/src/updates.cjs","$root/src/version.json","$root/src/painel.html","$root/src/conexoes.cjs","$root/src/joystick.cjs","$root/src/live.cjs","$root/src/live.css","$root/src/live-ui.js","$root/src/layout-editor.js","$root/src/layout-editor.css","$root/src/urbanist-OFL.txt",
+    Copy-Item -LiteralPath "$root/src/servidor.cjs","$root/src/discovery.cjs","$root/src/remote.cjs","$root/src/updates.cjs","$root/src/version.json","$root/src/painel.html","$root/src/conexoes.cjs","$root/src/joystick.cjs","$root/src/live.cjs","$root/src/live.css","$root/src/live-ui.js","$root/src/layout-editor.js","$root/src/layout-editor.css","$root/src/urbanist-OFL.txt",
         "$root/plugin/camera-bridge.exe" -Destination $destination
     Copy-Item -LiteralPath "$root/node_modules" -Destination $destination -Recurse
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $destination 'Node-LICENSE.txt')
@@ -81,3 +81,4 @@ if ($InnoCompiler) {
     & $compiler "/DDesktopSource=$desktop" "/DWebViewBootstrapper=$WebViewBootstrapper" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-Desktop.iss"
     if ($LASTEXITCODE -ne 0) { throw "O Inno Setup retornou código $LASTEXITCODE." }
 }
+

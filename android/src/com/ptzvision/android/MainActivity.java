@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
     private Surface surface;
     private String pendingSource;
     private volatile boolean previewWanted;
+    private long lastPcFrameId;
     private int videoWidth,videoHeight;
     private Controller controller;
     private UpdateChecker updateChecker;
@@ -161,7 +162,7 @@ public final class MainActivity extends Activity {
     }
     private void startPreview(){
         if(!active||controller==null)return;
-        previewWanted=true;int epoch=previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();clearPreviewImage();
+        previewWanted=true;lastPcFrameId=0;int epoch=previewGeneration.incrementAndGet();pendingSource=null;releasePlayer();clearPreviewImage();
         videoEvent("loading","Conectando ao vÃ­deoâ€¦");
         previewWorker.execute(()->{
             try{
@@ -208,10 +209,13 @@ public final class MainActivity extends Activity {
                 return;
             }
             String jpeg=frame.optString("jpeg","");
-            if(!jpeg.isEmpty()&&!"null".equals(jpeg))publishFrame(epoch,jpeg);
-            previewWorker.schedule(()->pollPcFrame(pc,session,epoch),160,TimeUnit.MILLISECONDS);
+            long frameId=frame.optLong("frameId",0);
+            if(!jpeg.isEmpty()&&!"null".equals(jpeg)&&(frameId==0||frameId!=lastPcFrameId)){
+                lastPcFrameId=frameId;publishFrame(epoch,jpeg);
+            }
+            previewWorker.schedule(()->pollPcFrame(pc,session,epoch),85,TimeUnit.MILLISECONDS);
         }catch(Exception e){
-            if(previewActive(epoch)&&failures<2)previewWorker.schedule(()->pollPcFrame(pc,session,epoch,failures+1),500,TimeUnit.MILLISECONDS);
+            if(previewActive(epoch)&&failures<5)previewWorker.schedule(()->pollPcFrame(pc,session,epoch,failures+1),Math.min(2000,300*(failures+1)),TimeUnit.MILLISECONDS);
             else previewError(epoch,Controller.message(e));
         }
     }
@@ -276,3 +280,4 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.ptzBack?window.ptzBack():false",result->{if(!"true".equals(result))finish();});else super.onBackPressed();}
     @Override protected void onDestroy(){active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();watchdog.shutdown();worker.shutdown();updateWorker.shutdownNow();discoveryWorker.shutdownNow();previewWorker.shutdownNow();releasePlayer();if(surface!=null){surface.release();surface=null;}if(web!=null){web.removeJavascriptInterface("PtzAndroid");web.destroy();web=null;}super.onDestroy();}
 }
+

@@ -1,1 +1,8 @@
-{"name":"ptz-vision","version":"1.9.4","private":true,"dependencies":{"onvif":"1.0.0"}}
+{
+  "name": "ptz-vision",
+  "version": "1.9.5",
+  "private": true,
+  "dependencies": {
+    "onvif": "1.0.0"
+  }
+}

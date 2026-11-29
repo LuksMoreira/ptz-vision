@@ -1,12 +1,18 @@
+## Atualização Windows 1.9.5 / Android 1.7.2
+
+Velocidades na Live, descoberta VISCA UDP e preview móvel com frames menores e tolerância a pausas. Tracking nativo exige habilitar Runpu e informar as credenciais da câmera; pelo PC usa as credenciais locais do serviço.
+
+**Android 1.7.2: nova assinatura.** A chave antiga não estava disponível. Anote as configurações, desinstale o app anterior e instale este APK. A nova chave fica privada, fora do repositório.
+
 # PTZ Vision
 
-**Versão atual:** [PTZ Vision 1.9.4 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.4).
+**Versão atual:** [PTZ Vision 1.9.5 — downloads para desktop, OBS Web, Android e códigos-fonte](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.5).
 
 Para conectar o Android sem digitar a chave, abra **Parear celular** no PC, use **Buscar computadores na rede** no Android e autorize no PC o número exibido no celular.
 
 No Android, a aba **Controladora** tem preview, Pan/Tilt, Zoom, foco, tracking e seis presets. No modo **Conectar ao computador**, o celular recebe a fonte da aba Live ou o vídeo ONVIF. Para vídeo de uma câmera USB ou cena do OBS, inicie a **Câmera virtual do OBS**. Na conexão direta, o app tenta RTSP e pode usar imagens ONVIF quando o RTSP falha.
 
-Use **Buscar câmeras na rede** nas configurações de conexão para preencher os dados ONVIF automaticamente.
+Use **Buscar câmeras na rede** nas configurações de conexão para encontrar ONVIF e VISCA UDP (1259 / Sony 52381) automaticamente.
 
 A aba **Controladora** do Windows reúne cartões de câmera, preview ao vivo, seis presets por câmera com chamada explícita, foco, tracking e controles de Pan/Tilt e Zoom. A grade pode ser reorganizada e redimensionada, inclusive em tela cheia.
 
@@ -147,3 +153,4 @@ Se a rede bloquear o acesso, permita o executável node.exe da instalação do P
 
 
 Atualizações: a opção “Verificar atualizações ao iniciar” fica em Configurações e começa desativada, preparada para quando o repositório GitHub estiver público. “Verificar agora” consulta manualmente a release estável. Desktop e OBS comparam a versão Windows; Android usa sua própria versão, informada nos metadados da release. Rede indisponível, repositório privado e limites da API não interrompem controles ou preview. Nenhum download ou instalação ocorre sem ação do usuário.
+

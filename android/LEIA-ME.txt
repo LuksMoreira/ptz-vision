@@ -1,4 +1,4 @@
-PTZ VISION ANDROID 1.5.1 — LENOVO TAB P11
+PTZ VISION ANDROID 1.7.2 — LENOVO TAB P11
 
 Instalação
 1. Copie PTZ-Vision-Android.apk para o tablet e abra o arquivo.
@@ -12,7 +12,7 @@ Instalação
 9. Arraste o controle vertical direito para cima (aproximar) ou para baixo (afastar). Ele volta ao centro ao soltar e envia parada. É possível usar joystick e zoom simultaneamente com dois dedos.
 10. O botão central TRACKING alterna seguir pessoa (Single_Track) e desligado (Off), quando a câmera Runpu compatível está configurada e responde à consulta de tracking.
 11. O botão PARAR TUDO interrompe os eixos. Configurações, presets e foco ficam nos botões superiores.
-12. O APK 1.2.0 usa o mesmo identificador e a mesma assinatura da versão anterior; instale por cima para preservar as configurações.
+12. Esta versão 1.7.2 usa uma nova assinatura: anote suas configurações, desinstale a versão anterior e instale este APK. A chave original não estava disponível. As próximas versões podem usar esta nova assinatura para atualizar normalmente.
 
 Protocolo e portas
 VISCA TCP: porta conforme o fabricante, frequentemente 5678.
@@ -91,3 +91,10 @@ Se a rede bloquear o acesso, permita o executável node.exe da instalação do P
 
 
 Atualizações: a opção “Verificar atualizações ao iniciar” fica em Configurações e começa desativada, preparada para quando o repositório GitHub estiver público. “Verificar agora” consulta manualmente a release estável. Desktop e OBS comparam a versão Windows; Android usa sua própria versão, informada nos metadados da release. Rede indisponível, repositório privado e limites da API não interrompem controles ou preview. Nenhum download ou instalação ocorre sem ação do usuário.
+
+
+Novidades 1.7.2
+- Busca ONVIF, VISCA UDP (1259) e VISCA Sony (52381).
+- Velocidade ajustável na Live e sincronizada com a Controladora.
+- Preview pelo PC com identificação de frames e mais tolerância a oscilações da rede.
+- Tracking nativo requer Habilitar tracking Runpu e usuário/senha da câmera; via PC, usa a configuração do computador.
