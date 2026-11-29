@@ -186,3 +186,6 @@ A chave do outro computador é descriptografada uma vez por conexão e mantida a
 ## Windows 1.9.13 — descoberta e pareamento sem copiar chave
 No PC que controla a câmera, ative o acesso remoto e clique em Permitir pareamento. No PC controlador, selecione Outro computador · PTZ Vision: a busca lista computadores com acesso ativo na mesma rede privada. Escolha um PC e clique em Conectar. Compare o código curto mostrado nos dois PCs e autorize no destino. O aplicativo guarda automaticamente a credencial criptografada, salva a conexão e não exibe nem copia a chave para o formulário. PCs já pareados reconectam sem um novo código; trocar a chave no destino revoga o acesso antigo.
 A descoberta usa UDP e identifica o nome, IP e porta dos computadores; não autoriza controle por si só. Cancelar ou expirar o pareamento impede a conclusão da sessão. Configurações avançadas mantêm a conexão manual como alternativa. O firewall privado e o isolamento do Wi-Fi podem impedir a descoberta.
+
+### Windows 1.9.14 — magnetismo discreto
+Removidos os destaques de borda e linhas do encaixe magnético. O comportamento e a intensidade configurável continuam funcionando. O mesmo ajuste está nos fontes Android; o APK continua dependendo da assinatura original para atualização.

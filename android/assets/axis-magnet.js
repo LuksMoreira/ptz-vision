@@ -20,7 +20,7 @@
     const select=document.createElement('select');select.setAttribute('aria-label','Magnetismo do joystick');
     for(const [value,text] of Object.entries({off:'Desligado',light:'Leve',medium:'Médio',strong:'Forte'}))select.add(new Option(text,value));
     select.value=level;select.onchange=()=>set(select.value);label.append(select);form.append(label);
-    const style=document.createElement('style');style.textContent='.magnetism-setting{display:grid;gap:6px;margin:12px 0}.magnetism-setting select{min-height:44px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:8px}#panStick[data-magnet=x]{box-shadow:inset 0 0 0 2px var(--accent)}#panStick[data-magnet=y]{box-shadow:inset 0 0 0 2px var(--accent)}#panStick[data-magnet=x]::after,#panStick[data-magnet=y]::after{content:"";position:absolute;pointer-events:none;background:var(--accent);opacity:.45}#panStick[data-magnet=x]::after{left:8%;right:8%;height:2px;top:50%}#panStick[data-magnet=y]::after{top:8%;bottom:8%;width:2px;left:50%}';document.head.append(style);
+    const style=document.createElement('style');style.textContent='.magnetism-setting{display:grid;gap:6px;margin:12px 0}.magnetism-setting select{min-height:44px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:8px}';document.head.append(style);
   });
   return {create,set,get:()=>level};
 });
