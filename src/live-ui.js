@@ -68,6 +68,9 @@ window.initLiveView = function(api) {
     api.release();$('#liveConfig').hidden=false;$('#liveConfigMessage').textContent='';
     try {
       profile=await api.request('/live/settings');
+      const captures=$('#liveUsbDevice');captures.replaceChildren(new Option('Automático (USB da câmera ou rede)',''),new Option('URL de rede','network'),new Option('Câmera virtual do OBS','obs'));
+      try{const devices=await api.request('/devices');for(const device of devices.devices||[])captures.add(new Option('USB/captura · '+device.name,device.id));}catch{}
+      if(profile.usbDevice&&![...captures.options].some(o=>o.value===profile.usbDevice))captures.add(new Option('Dispositivo salvo (desconectado)',profile.usbDevice));captures.value=profile.usbDevice||'';
       $('#liveUrl').value=profile.url;$('#liveUsername').value=profile.username;$('#livePassword').value='';$('#liveTransport').value=profile.transport;$('#liveClearPassword').checked=false;
       $('#livePassword').placeholder=profile.hasPassword?'Senha salva · deixe vazia para manter':'';
       $('#liveUrl').focus();
@@ -78,7 +81,7 @@ window.initLiveView = function(api) {
   $('#liveConfigClose').onclick=()=>{if(!configBusy)$('#liveConfig').hidden=true;};
   $('#liveConnect').onclick=async()=>{
     if(!profile)try{profile=await api.request('/live/settings');}catch(error){setState('error',error.message);return;}
-    if(!profile.url&&api.getConnection()?.mode!=='onvif')showConfig();else connect();
+    if(!profile.url&&!profile.usbDevice&&!['onvif','uvc'].includes(api.getConnection()?.mode))showConfig();else connect();
   };
   $('#liveFullscreen').onclick=async()=>{
     api.release();
@@ -89,7 +92,7 @@ window.initLiveView = function(api) {
   $('#liveConfigForm').onsubmit=async event=>{
     event.preventDefault();if(configBusy)return;configBusy=true;$('#liveSave').disabled=true;$('#liveConfigMessage').textContent='Salvando…';
     try {
-      const response=await fetch('/live/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('#liveUrl').value,username:$('#liveUsername').value,password:$('#livePassword').value,clearPassword:$('#liveClearPassword').checked,transport:$('#liveTransport').value})});
+      const response=await fetch('/live/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('#liveUrl').value,username:$('#liveUsername').value,password:$('#livePassword').value,clearPassword:$('#liveClearPassword').checked,transport:$('#liveTransport').value,usbDevice:$('#liveUsbDevice').value})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível salvar o vídeo.');
       profile=data;$('#livePassword').value='';$('#liveConfig').hidden=true;disconnect();await connect();poll=setInterval(refreshVideo,1000);
     }catch(error){$('#liveConfigMessage').textContent=error.message;}finally{configBusy=false;$('#liveSave').disabled=false;}
@@ -105,7 +108,7 @@ window.initLiveView = function(api) {
     controlLayout.cancel();api.release();visible=enter;document.body.classList.toggle('live-mode',enter);
     if(enter){
       $('#livePanSlot').prepend(pan);$('#liveZoomSlot').prepend(zoom);renderTracking();
-      try{profile=await api.request('/live/settings');if(visible&&(profile.url||api.getConnection()?.mode==='onvif'))connect();else setState('idle');}
+      try{profile=await api.request('/live/settings');if(visible&&(profile.url||profile.usbDevice||['onvif','uvc'].includes(api.getConnection()?.mode)))connect();else setState('idle');}
       catch(error){setState('error',error.message);}
       clearInterval(poll);poll=setInterval(refreshVideo,1000);
     }else{

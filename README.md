@@ -189,3 +189,8 @@ A descoberta usa UDP e identifica o nome, IP e porta dos computadores; não auto
 
 ### Windows 1.9.14 — magnetismo discreto
 Removidos os destaques de borda e linhas do encaixe magnético. O comportamento e a intensidade configurável continuam funcionando. O mesmo ajuste está nos fontes Android; o APK continua dependendo da assinatura original para atualização.
+
+## Windows 1.9.15 — câmeras PTZ USB e preview
+A aba Configurações atualiza a lista de câmeras PTZ USB: o driver UVC precisa confirmar Pan/Tilt, ou a câmera precisa responder às consultas de posição VISCA USB–serial. Webcams comuns, interfaces apenas de foco, hubs e adaptadores sem câmera confirmada não são listados. A consulta serial percorre os bauds e endereços VISCA já suportados, em segundo plano, sem comandos de movimento. Ela pode levar algum tempo por porta; Atualizar reinicia buscas sem confirmação. A marca não é usada como critério. Drivers proprietários ou que não expõem os controles padrão não permitem confirmação universal.
+O preview acompanha automaticamente a câmera UVC selecionada. Vídeo e serial associados ao mesmo ContainerId pelo Windows são ligados ao salvar a conexão. Na aba Live, Origem do preview permite escolher outra câmera PTZ USB, URL de rede ou Câmera virtual do OBS. Não há escolha automática de webcam. Se o vídeo e o controle não puderem ser associados com segurança, configure a origem manualmente. Captura exclusiva por outro programa pode exigir a Câmera virtual do OBS.
+Os pacotes da release incluem o instalador desktop, o instalador OBS nativo e o OBS Web.

@@ -9,7 +9,7 @@ $stage=Join-Path ([IO.Path]::GetTempPath()) ('ptz-obs-web-'+[Guid]::NewGuid())
 $runtimeDir=Join-Path $stage 'runtime'
 New-Item -ItemType Directory -Force -Path $stage,$runtimeDir,$OutDir | Out-Null
 Copy-Item -Path "$root/obs-web/*" -Destination $stage -Recurse
-foreach($name in @('pc-ui.js','pc-pair.cjs','pc-client.cjs','axis-magnet.js','tracking.cjs','servidor.cjs','discovery.cjs','remote.cjs','updates.cjs','version.json','conexoes.cjs','joystick.cjs','painel.html','live.cjs','live.css','live-ui.js','layout-editor.js','layout-editor.css','urbanist-OFL.txt')){Copy-Item -LiteralPath (Join-Path "$root/src" $name) -Destination $runtimeDir}
+foreach($name in @('usb-ui.js','usb-discovery.cjs','pc-ui.js','pc-pair.cjs','pc-client.cjs','axis-magnet.js','tracking.cjs','servidor.cjs','discovery.cjs','remote.cjs','updates.cjs','version.json','conexoes.cjs','joystick.cjs','painel.html','live.cjs','live.css','live-ui.js','layout-editor.js','layout-editor.css','urbanist-OFL.txt')){Copy-Item -LiteralPath (Join-Path "$root/src" $name) -Destination $runtimeDir}
 Copy-Item -LiteralPath "$root/node_modules" -Destination $runtimeDir -Recurse
 Copy-Item -LiteralPath "$root/plugin/camera-bridge.exe" -Destination $runtimeDir
 Copy-Item -LiteralPath $Runtime -Destination (Join-Path $runtimeDir 'node.exe')

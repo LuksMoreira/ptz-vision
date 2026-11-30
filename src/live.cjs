@@ -40,15 +40,15 @@ function secret(value, decrypt = false) {
 }
 
 class LiveProfile {
-  constructor(directory) { this.file = path.join(directory,'preview.json'); this.value = {url:'',username:'',secret:'',transport:'tcp'}; }
+  constructor(directory) { this.file = path.join(directory,'preview.json'); this.value = {url:'',username:'',secret:'',transport:'tcp',usbDevice:''}; }
   async load() {
     try {
       const saved = JSON.parse(await fs.promises.readFile(this.file,'utf8'));
-      this.value = {url:validateSource(saved.url),username:String(saved.username || '').slice(0,128),secret:String(saved.secret || ''),transport:saved.transport === 'udp' ? 'udp' : 'tcp'};
+      this.value = {url:validateSource(saved.url),username:String(saved.username || '').slice(0,128),secret:String(saved.secret || ''),transport:saved.transport === 'udp' ? 'udp' : 'tcp',usbDevice:typeof saved.usbDevice==='string'?saved.usbDevice:''};
     } catch (error) { if (error.code !== 'ENOENT') throw new Error('Não foi possível ler a configuração do preview.'); }
     return this.public();
   }
-  public() { const {url,username,transport} = this.value; return {url,username,transport,hasPassword:!!this.value.secret}; }
+  public() { const {url,username,transport,usbDevice} = this.value; return {url,username,transport,usbDevice,hasPassword:!!this.value.secret}; }
   async save(input) {
     const url = validateSource(input.url), username = String(input.username || '');
     if (username.length > 128 || /[\r\n\0]/.test(username) || typeof input.password !== 'string' || input.password.length > 512)
@@ -57,7 +57,9 @@ class LiveProfile {
     let encrypted = sameHost && username === this.value.username ? this.value.secret : '';
     if (input.password) encrypted = await secret(input.password);
     if (input.clearPassword === true) encrypted = '';
-    const next = {url,username,secret:encrypted,transport:input.transport === 'udp' ? 'udp' : 'tcp'};
+    const usbDevice=input.usbDevice===undefined?(this.value.usbDevice||''):input.usbDevice;
+    if(typeof usbDevice!=='string'||usbDevice.length>2048||/[\r\n\0]/.test(usbDevice))throw new Error('Dispositivo de vídeo inválido.');
+    const next = {url,username,secret:encrypted,transport:input.transport === 'udp' ? 'udp' : 'tcp',usbDevice};
     await fs.promises.mkdir(path.dirname(this.file),{recursive:true});
     const temp = this.file+'.'+process.pid+'.tmp';
     await fs.promises.writeFile(temp,JSON.stringify(next)+'\n',{mode:0o600});
@@ -129,6 +131,7 @@ class LivePreview {
     this.demo=source.demo===true;
     const args=['-hide_banner','-loglevel','error','-nostdin'];
     if(this.demo)args.push('-re','-f','lavfi','-i','testsrc2=size=1280x720:rate=20');
+    else if(source.captureDevice)args.push('-f','dshow','-rtbufsize','32M','-i','video='+source.captureDevice);
     else if(source.obsVirtualCamera===true)args.push('-f','dshow','-i','video=OBS Virtual Camera');
     else {
       const protocol=new URL(source.url).protocol;
@@ -149,7 +152,7 @@ class LivePreview {
     // Camera URLs and credentials can appear on stderr; never log or return it.
     child.stderr.on('data',()=>{});
     child.on('error',()=>this.fail('Não foi possível iniciar o componente de vídeo.',child));
-    child.on('exit',()=>this.fail('Vídeo desconectado. Confira URL, credenciais, protocolo e rede; depois reconecte.',child));
+    child.on('exit',()=>this.fail(source.captureDevice?'Captura USB indisponível. Confira a conexão ou se outro aplicativo está usando a câmera; no OBS, tente a Câmera virtual.':'Vídeo desconectado. Confira URL, credenciais, protocolo e rede; depois reconecte.',child));
     this.timer=setInterval(()=>{
       if(Date.now()-(this.lastFrameAt || began)>12000)this.fail('Sem imagem há 12 segundos. Confira a câmera e reconecte o vídeo.',child);
     },1000);this.timer.unref();

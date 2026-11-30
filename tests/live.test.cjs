@@ -7,6 +7,10 @@ const net=require('node:net');
 const {spawn}=require('node:child_process');
 const {setTimeout:delay}=require('node:timers/promises');
 const {validateSource,LiveProfile,JpegFrames}=require('../src/live.cjs');
+test('USB preview source persists independently of the network URL',async()=>{
+ const directory=await fs.mkdtemp(path.join(os.tmpdir(),'ptz-usb-profile-'));
+ try{const profile=new LiveProfile(directory);await profile.save({url:'',username:'',password:'',transport:'tcp',usbDevice:'@device:pnp:test'});const reloaded=new LiveProfile(directory);await reloaded.load();assert.equal(reloaded.public().usbDevice,'@device:pnp:test');await reloaded.save({url:'',username:'',password:'',transport:'tcp'});assert.equal(reloaded.public().usbDevice,'@device:pnp:test');await assert.rejects(reloaded.save({url:'',username:'',password:'',usbDevice:'bad\nname'}));}finally{await fs.rm(directory,{recursive:true,force:true});}
+});
 
 test('network video sources and fragmented JPEG frames',()=>{
   for(const value of ['rtsp://192.168.1.10/live','rtsps://cam.test/live','https://cam.test/video.mjpg','http://cam.test/live.m3u8','rtmp://cam.test/live','srt://cam.test:9000'])assert.equal(typeof validateSource(value),'string');

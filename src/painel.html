@@ -489,7 +489,7 @@ input[type=range]{min-height:44px;touch-action:none}
     <div class="live-config" id="liveConfig" hidden>
       <div class="live-config-card" role="dialog" aria-modal="true" aria-labelledby="liveConfigTitle">
         <div class="live-config-head"><h2 id="liveConfigTitle">Vídeo da câmera</h2><button type="button" id="liveConfigClose" aria-label="Fechar configuração de vídeo">×</button></div>
-        <form id="liveConfigForm">
+        <form id="liveConfigForm"><label>Origem do preview<select id="liveUsbDevice"><option value="">Automático (USB da câmera ou rede)</option><option value="network">URL de rede</option></select></label>
           <label>URL do vídeo<input id="liveUrl" type="url" maxlength="2048" placeholder="rtsp://192.168.1.100:554/caminho" autocomplete="off" spellcheck="false"></label>
           <p>RTSP/RTSPS, HTTP(S), RTMP(S) ou SRT. Em ONVIF, deixe a URL vazia para consulta automática. Use os campos abaixo para credenciais.</p>
           <div class="live-login"><label>Usuário<input id="liveUsername" maxlength="128" autocomplete="off" spellcheck="false"></label><label>Senha<input id="livePassword" type="password" maxlength="512" autocomplete="off"></label></div>
@@ -516,7 +516,8 @@ input[type=range]{min-height:44px;touch-action:none}
   </section>
   <section class="settings" id="settingsView" hidden>
     <h2>Conexão da câmera</h2>
-    <form id="cameraSettings">
+    <section class="usb-discovery" aria-label="Câmeras PTZ USB"><h3>Câmeras PTZ USB</h3><button id="usbScan" type="button">Buscar câmeras PTZ USB</button><select id="usbDevices" aria-label="Câmeras PTZ USB detectadas"></select><p id="usbDetail"></p><button id="usbUse" type="button" disabled>Usar câmera</button><p id="usbState" role="status">A detecção começa ao abrir esta aba.</p></section>
+    <form id="cameraSettings"><input type="hidden" id="usbPreviewDevice" name="usbPreviewDevice" value="">
       <div class="field">
         <button type="button" id="discoverCameras">Buscar câmeras na rede</button>
         <label for="discoveredCameras" hidden>Câmeras encontradas</label>
@@ -619,6 +620,7 @@ input[type=range]{min-height:44px;touch-action:none}
     <span class="status" id="status">Consultando câmera…</span>
   </footer>
 </main>
+<script src="/usb-ui.js"></script>
 <script src="/pc-ui.js"></script>
 <script src="/axis-magnet.js"></script>
 <script src="/layout-editor.js"></script>
@@ -1512,7 +1514,7 @@ input[type=range]{min-height:44px;touch-action:none}
       try {
         const profile=await request('/live/settings');
         if (!current()) return;
-        if (!profile.url && activeConnection?.mode!=='onvif') {
+        if (!profile.url && !profile.usbDevice && !['onvif','uvc'].includes(activeConnection?.mode)) {
           showError('Configure o vídeo da câmera.');
           return;
         }
@@ -1920,3 +1922,5 @@ call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
 <style>#controllerView:fullscreen [data-controller-block],#controllerView.is-expanded [data-controller-block]{--custom-block-height:0px!important}</style>
 
 <style>#settingsView summary{min-height:44px;display:flex;align-items:center;cursor:pointer}#pcComputers{max-width:100%}</style>
+
+<style>.usb-discovery{display:grid;gap:8px;margin-bottom:18px;padding:12px;border:1px solid var(--border);border-radius:12px}.usb-discovery select{width:100%;min-width:0;max-width:100%;min-height:44px}.usb-discovery p{margin:0;overflow-wrap:anywhere}.usb-discovery h3{margin:0}</style>

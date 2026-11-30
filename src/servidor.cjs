@@ -11,6 +11,7 @@ const { readVector, panPacket, zoomPacket } = require('./joystick.cjs');
 const { LiveProfile, LivePreview, secret } = require('./live.cjs');
 const { discoverVisca,discoverTcp,discoverRtsp,describeRtsp } = require('./discovery.cjs');
 const run = promisify(execFile);
+const usbDetector=require('./usb-discovery.cjs').createUsbDetector({bridge});
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
 const settingsFile = path.join(settingsDir, 'config.json');
@@ -404,7 +405,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
     }
-    if (req.method === 'GET' && ['/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
+    if (req.method === 'GET' && ['/usb-ui.js','/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
       const file=await fs.promises.readFile(path.join(__dirname,req.url.slice(1)));
       res.writeHead(200,{'Content-Type':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
       return res.end(file);
@@ -415,9 +416,9 @@ const server = http.createServer(async (req, res) => {
       const key=liveUrl.searchParams.get('controller')==='true' ? controllerKey() : targetKey();
       return json(200,{camera:targetKey(),presets:cameraPresets(key)});
     }
+    if(req.method==='GET'&&liveUrl.pathname==='/usb/discover'){if(req.headers['sec-fetch-site']==='cross-site')return json(403,{});return json(200,await usbDetector({refresh:liveUrl.searchParams.get('refresh')==='1'}));}
     if (req.method === 'GET' && req.url === '/devices') {
-      const [devices, ports] = await Promise.all([bridge('list'), bridge('ports')]);
-      return json(200, { devices:JSON.parse(devices), ports:JSON.parse(ports) });
+      const data=await usbDetector();return json(200,{devices:data.devices,ports:data.ports});
     }
     if (req.method === 'GET' && req.url === '/stream') {
       const uri = await serialize(async () => {
@@ -455,6 +456,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/live/start') {
       await liveReady;
+      const selectedCapture=liveProfile.value.usbDevice|| (connection.mode==='uvc'?connection.device:'');
+      if(selectedCapture&&selectedCapture!=='network'){if(selectedCapture==='obs'){const session=livePreview.start({obsVirtualCamera:true});return json(200,{video:`/live/video?session=${session}`});}const devices=(await usbDetector()).devices;const source=require('./usb-discovery.cjs').captureSource(selectedCapture,devices);const session=livePreview.start(source);return json(200,{video:`/live/video?session=${session}`});}
       if(!liveProfile.public().url&&connection.mode.startsWith('visca-')){
         const detected=await discoverRtsp(connection.host);
         if(detected)await liveProfile.save({url:detected,username:'',password:'',transport:'tcp'});
@@ -529,6 +532,7 @@ const server = http.createServer(async (req, res) => {
         if(candidate.port===remoteControl.port&&['127.0.0.1',...remoteControl.public().addresses].includes(candidate.host))return json(400,{error:'Escolha outro computador, não este mesmo PC.'});
         await pcClient.configure(candidate,fields.pcKey);
       }
+      if(fields.usbPreviewDevice){require('./usb-discovery.cjs').captureSource(fields.usbPreviewDevice,(await usbDetector()).devices);}
       const saved = await serialize(async () => {
         if (JSON.stringify(candidate) === JSON.stringify(connection)) return settings();
         if (Object.keys(timers).length) await stopAll();
@@ -545,6 +549,7 @@ const server = http.createServer(async (req, res) => {
           await liveProfile.save({url:fields.previewUrl,username:'',password:'',transport:'tcp'});
           livePreview.stop();
         }
+      if(fields.usbPreviewDevice){const devices=(await usbDetector()).devices;require('./usb-discovery.cjs').captureSource(fields.usbPreviewDevice,devices);await liveReady;await liveProfile.save({...liveProfile.public(),password:'',usbDevice:fields.usbPreviewDevice});livePreview.stop();}
       return json(200, saved);
     }
     if (url.pathname === '/stop') {
