@@ -6,7 +6,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.PT
 for(const mobile of [false,true]){
  const page=await browser.newPage({hasTouch:true,viewport:{width:1280,height:800}}),errors=[],posts=[];
  page.on('pageerror',e=>errors.push(e.message));
- if(mobile){const py=fs.readFileSync(root+'android/tests/test_ui.py','utf8');await page.addInitScript(py.split("page.add_init_script('''")[1].split("''')")[0]);}
+ if(mobile){const py=fs.readFileSync(root+'android/tests/test_ui.py','utf8');await page.addInitScript(py.split("page.add_init_script('''")[1].split("''')")[0].replace("mode:'visca-tcp'","mode:'pc'"));}
  else await page.addInitScript('window.ptzVisionDesktop=true');
  let usbInventory=[{id:'video:test',name:'Camera USB',mode:'uvc',device:'cam-test',confirmed:true,detail:'UVC confirmado'},{id:'serial:COM5',name:'USB serial COM5',mode:'serial',com:'COM5',baud:38400,unit:2,confirmed:true,detail:'VISCA a confirmar'},{id:'unknown',name:'USB proprietário',mode:null,detail:'Protocolo não confirmado'}];
  let testConnection={mode:'visca-tcp',host:'192.168.1.100',port:5678,runpu:true};

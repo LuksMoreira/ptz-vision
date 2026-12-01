@@ -244,6 +244,7 @@ input[type=range]{min-height:44px;touch-action:none}
 </div>
 <div class="sheet" id="presetsSheet" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="presetsTitle"><div class="panel-head"><h2 id="presetsTitle">Presets de posição</h2><button data-close aria-label="Fechar presets">×</button></div><form id="presetForm"><div class="field"><label for="presetName">Nome da posição</label><input id="presetName" maxlength="60" required></div><button class="primary" type="submit">Salvar posição</button></form><ul id="presetList" class="preset-list"></ul><p id="presetMessage" class="help" role="status"></p></section></div>
 <div class="sheet" id="focusSheet" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="focusTitle"><div class="panel-head"><h2 id="focusTitle">Foco da câmera</h2><button data-close aria-label="Fechar foco">×</button></div><div class="focus-row"><button data-focus="auto">Automático</button><button data-focus="manual">Manual</button></div><div class="focus-row"><button data-focus-dir="near" disabled>Mais perto · segure</button><button data-focus-dir="far" disabled>Mais longe · segure</button></div><p class="help" id="focusHint">Depende do suporte de foco do protocolo VISCA.</p></section></div>
+<script src="/motion-ui.js"></script>
 <script src="/axis-magnet.js"></script>
 <script src="/layout-editor.js"></script>
 <script>
@@ -282,6 +283,7 @@ input[type=range]{min-height:44px;touch-action:none}
   if(sending||stopPromise)return;
   if(!dirty)return;dirty=false;sending=true;const version=motionVersion;
   const query=new URLSearchParams(Object.fromEntries(Object.entries(vector).map(([k,v])=>[k,v.toFixed(3)])));
+  const visual=window.motionVisual(vector);for(const a of ['x','y','z'])query.set('u'+a,String(visual[a]));
   try{await request('/joystick?'+query,true);}
   catch(error){if(version===motionVersion){toast(error.message);resetThumbs();vector.x=vector.y=vector.z=0;dirty=false;motionVersion++;request('/stop',true).catch(()=>{});}}
   finally{sending=false;if(dirty)flushMotion();}
@@ -319,6 +321,7 @@ input[type=range]{min-height:44px;touch-action:none}
   el.addEventListener('pointermove',update);for(const name of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(name,release);
  }
  window.addEventListener('ptz:magnetism',()=>stopAll());
+ window.installMotionMirror({request,mobile:true,id:()=>cameraKey,enabled:()=>connection?.mode==='pc',canRender:()=>!activeMotion()&&!sending&&!sheet&&!sticks.some(s=>s.pointer!==null)});
  makeStick('#panStick','pan');makeStick('#zoomStick','zoom');
  for(const axis of ['Pan','Zoom']){
   const live=$('#live'+axis+'Speed'),control=$('#controller'+axis+'Speed'),value=$('#live'+axis+'Value');

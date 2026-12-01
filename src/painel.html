@@ -620,6 +620,7 @@ input[type=range]{min-height:44px;touch-action:none}
     <span class="status" id="status">Consultando câmera…</span>
   </footer>
 </main>
+<script src="/motion-ui.js"></script>
 <script src="/usb-ui.js"></script>
 <script src="/pc-ui.js"></script>
 <script src="/axis-magnet.js"></script>
@@ -734,6 +735,7 @@ input[type=range]{min-height:44px;touch-action:none}
     if (!cameraOnline) return;
     const supported = {x:axes[0] ? joystickVector.x : 0, y:axes[1] ? joystickVector.y : 0, z:axes[2] ? joystickVector.z : 0};
     const query = new URLSearchParams(Object.fromEntries(Object.entries(supported).map(([key,value]) => [key,value.toFixed(3)])));
+    const visual=window.motionVisual(supported);for(const a of ['x','y','z'])query.set('u'+a,String(visual[a]));
     try {
       joystickPending = request(`/joystick?${query}`, true);
       await joystickPending;
@@ -804,6 +806,7 @@ input[type=range]{min-height:44px;touch-action:none}
     element.onpointerup = element.onpointercancel = element.onlostpointercapture = end;
   }
   window.addEventListener('ptz:magnetism',()=>releaseJoysticks());
+  window.installMotionMirror({request,id:()=>cameraKey,enabled:()=>!!activeConnection,canRender:()=>!joystickActive()&&!joystickPending&&!held&&!pendingStop&&!controllerEditing&&!joystickSticks.some(s=>s.pointer!==null)});
   attachJoystick('#panStick','pan'); attachJoystick('#zoomStick','zoom');
   setInterval(() => { if (joystickActive()) { joystickDirty = true; sendJoystick(); } },400);
   function renderCompactTracking() {

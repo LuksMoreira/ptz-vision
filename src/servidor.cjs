@@ -11,6 +11,7 @@ const { readVector, panPacket, zoomPacket } = require('./joystick.cjs');
 const { LiveProfile, LivePreview, secret } = require('./live.cjs');
 const { discoverVisca,discoverTcp,discoverRtsp,describeRtsp } = require('./discovery.cjs');
 const run = promisify(execFile);
+const motionState=new (require('./motion-state.cjs').MotionState)();
 const usbDetector=require('./usb-discovery.cjs').createUsbDetector({bridge});
 const defaultCamera = net.isIPv4(process.env.PTZ_DEFAULT_CAMERA) ? process.env.PTZ_DEFAULT_CAMERA : '192.0.2.1';
 const settingsDir = process.env.RUNPU_SETTINGS_DIR || path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'RunpuPTZ');
@@ -286,6 +287,7 @@ async function move(axis, direction, speed) {
 }
 
 async function stopAll() {
+  motionState.set({x:0,y:0,z:0});
   clearTimeout(timers.joystick);
   delete timers.joystick;
   try {
@@ -299,7 +301,7 @@ async function stopAll() {
   }
 }
 
-async function joystick(value) {
+async function joystick(value,display) {
   clearTimeout(timers.joystick);
   const timer = setTimeout(() => {
     serialize(() => {
@@ -308,6 +310,7 @@ async function joystick(value) {
   }, 1500);
   timers.joystick = timer;
   await driver.vector(value);
+  motionState.set(value,display);
   if (value.x === 0 && value.y === 0 && value.z === 0 && timers.joystick === timer) {
     clearTimeout(timer);
     delete timers.joystick;
@@ -373,7 +376,7 @@ const server = http.createServer(async (req, res) => {
       if(req.method==='POST'&&liveUrl.pathname==='/pc/pair/cancel')return json(200,pcPair.cancel());
       return json(404,{});
     }
-    const pcPaths=new Set(['/status','/presets','/presets/recall','/presets/delete','/joystick','/stop','/release','/move','/focus','/tracking']);
+    const pcPaths=new Set(['/motion','/status','/presets','/presets/recall','/presets/delete','/joystick','/stop','/release','/move','/focus','/tracking']);
     if(connection.mode==='pc'&&pcPaths.has(liveUrl.pathname)){
       if(req.headers['x-ptz-relayed'])return json(409,{error:'O computador remoto precisa controlar uma câmera diretamente.'});
       if(req.headers['sec-fetch-site']==='cross-site'||(req.method==='POST'&&req.headers.origin!==origin))return json(403,{});
@@ -381,6 +384,7 @@ const server = http.createServer(async (req, res) => {
       requireCamera(liveUrl);
       try{
         const data=await pcClient.forward(connection,req.url,req.method==='POST',targetKey());
+        if(liveUrl.pathname==='/motion')return json(200,{...data,id:targetKey()});
         if(liveUrl.pathname==='/status'){
           connection.runpu=data.tracking!=null;
           return json(200,{...data,id:targetKey(),camera:connection.host,remoteConnection:data.connection,connection});
@@ -405,11 +409,12 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
     }
-    if (req.method === 'GET' && ['/usb-ui.js','/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
+    if (req.method === 'GET' && ['/motion-ui.js','/usb-ui.js','/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js'].includes(req.url)) {
       const file=await fs.promises.readFile(path.join(__dirname,req.url.slice(1)));
       res.writeHead(200,{'Content-Type':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
       return res.end(file);
     }
+    if(req.method==='GET'&&req.url==='/motion'){if(req.headers['sec-fetch-site']==='cross-site')return json(403,{});return json(200,{id:targetKey(),...motionState.get()});}
     if (req.method === 'GET' && req.url === '/settings') return json(200, settings());
     if (req.method === 'GET' && liveUrl.pathname === '/presets') {
       requireCamera(liveUrl);
@@ -559,7 +564,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/joystick') {
       const value = readVector(url.searchParams);
       if (!value) return json(400, { error: 'Posição do joystick inválida.' });
-      await serialize(() => { requireCamera(url); return joystick(value); });
+      await serialize(() => { requireCamera(url); return joystick(value,{x:url.searchParams.get('ux'),y:url.searchParams.get('uy'),z:url.searchParams.get('uz')}); });
       return json(200, {});
     }
     if (url.pathname === '/focus') {

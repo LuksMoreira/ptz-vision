@@ -1,6 +1,6 @@
 {
   "name": "ptz-vision",
-  "version": "1.9.15",
+  "version": "1.9.16",
   "private": true,
   "dependencies": {
     "onvif": "1.0.0"

@@ -12,7 +12,7 @@ function privateAddress(ip) {
   return a.length===4&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=255)&&
     (a[0]===10||a[0]===127||(a[0]===192&&a[1]===168)||(a[0]===172&&a[1]>=16&&a[1]<=31));
 }
-const allowedGet=new Set(['/status','/settings','/presets','/live/frame']);
+const allowedGet=new Set(['/motion','/status','/settings','/presets','/live/frame']);
 const allowedPost=new Set(['/joystick','/stop','/release','/move','/focus','/tracking','/presets','/presets/recall','/presets/delete','/live/start']);
 function signature(key,method,url,time,nonce) {
   return createHmac('sha256',key).update(`${method}\n${url}\n${time}\n${nonce}`).digest('hex');

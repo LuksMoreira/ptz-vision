@@ -25,7 +25,7 @@ with sync_playwright() as p:
  ''')
  def resource(route):
   name=route.request.url.rsplit('/',1)[-1]
-  if name in ['axis-magnet.js','layout-editor.js','layout-editor.css']:route.fulfill(status=200,content_type='text/javascript' if name.endswith('.js') else 'text/css',body=(root/'assets'/name).read_text('utf-8'))
+  if name in ['motion-ui.js','axis-magnet.js','layout-editor.js','layout-editor.css']:route.fulfill(status=200,content_type='text/javascript' if name.endswith('.js') else 'text/css',body=(root/'assets'/name).read_text('utf-8'))
   else:route.fulfill(status=200,content_type='text/html',body=panel)
  page.route('https://ptzvision.local/**',resource)
  page.goto('https://ptzvision.local/');page.wait_for_timeout(250)
@@ -42,7 +42,7 @@ with sync_playwright() as p:
  page.mouse.move(cx,cy);page.mouse.down();page.mouse.move(cx+48,cy-40);page.wait_for_timeout(120)
  calls=page.evaluate('testCalls')
  from urllib.parse import urlparse,parse_qs
- def vectors(calls):return [dict((k,float(v[0])) for k,v in parse_qs(urlparse(c['url']).query).items()) for c in calls if c['url'].startswith('/joystick?')]
+ def vectors(calls):return [dict((k,float(v[0])) for k,v in parse_qs(urlparse(c['url']).query).items() if k in ('x','y','z')) for c in calls if c['url'].startswith('/joystick?')]
  v=vectors(calls);assert any(c['x']>0 and c['y']>0 for c in v),'Diagonal joystick'
  assert all(abs(c['x'])<=3/18+.001 and abs(c['y'])<=3/18+.001 for c in v),'Live pan speed limits real commands'
  page.mouse.up();page.wait_for_timeout(180)

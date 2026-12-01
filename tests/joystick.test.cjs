@@ -94,6 +94,7 @@ test('live HTTP service sends combined VISCA, independent release and watchdog s
   const post = (query,headers={Origin:origin}) => fetch(origin+query,{method:'POST',headers});
   assert.equal((await post('/joystick?x=-1&y=0.5&z=1')).status,200);
   assert.deepEqual(received.slice(-2),[[0x81,1,6,1,18,9,1,1,255],[0x81,1,4,7,0x27,255]]);
+  const visual=await (await fetch(origin+'/motion')).json();assert.deepEqual(visual.vector,{x:-1,y:.5,z:1});const beforeRead=received.length;await fetch(origin+'/motion');assert.equal(received.length,beforeRead,'observer reads never send camera commands');
   assert.equal((await post('/joystick?x=0&y=0&z=1')).status,200);
   assert.deepEqual(received.slice(-2),[[0x81,1,6,1,1,1,3,3,255],[0x81,1,4,7,0x27,255]]);
   assert.equal((await post('/joystick?x=0&y=0&z=0')).status,200);
@@ -103,6 +104,7 @@ test('live HTTP service sends combined VISCA, independent release and watchdog s
   await post('/joystick?x=1&y=1&z=-1');
   await delay(1750);
   assert.deepEqual(received.slice(-2),[[0x81,1,6,1,1,1,3,3,255],[0x81,1,4,7,0,255]],'watchdog stops pan/tilt and zoom');
+  assert.deepEqual((await (await fetch(origin+'/motion')).json()).vector,{x:0,y:0,z:0});
   await post('/joystick?x=-1&y=0&z=1');
   assert.equal((await post('/release')).status,200);
   assert.deepEqual(received.slice(-2),[[0x81,1,6,1,1,1,3,3,255],[0x81,1,4,7,0,255]],'OBS release stops the joystick without a bogus axis');
