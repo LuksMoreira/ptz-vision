@@ -631,18 +631,6 @@ input[type=range]{min-height:44px;touch-action:none}
   if (location.pathname === '/obs') document.body.classList.add('obs-dock');
   if (window.ptzVisionDesktop) document.body.classList.add('desktop-app');
   const obsCompact = document.body.classList.contains('obs-dock');
-  if(obsCompact) {
-    function fitObsDock() {
-      release();const w=innerWidth,h=innerHeight,wide=w>=350&&h<240;
-      document.body.classList.toggle('obs-wide',wide);
-      const available=w-(wide?140:0),gap=available<230?10:18;
-      let size=Math.max(48,Math.min(240,h-(wide?70:114),available-24-gap-40));
-      let zoom=Math.max(32,Math.min(76,size*.36));size=Math.max(48,Math.min(size,available-24-gap-zoom));
-      document.body.style.setProperty('--obs-stick',size+'px');document.body.style.setProperty('--obs-zoom',zoom+'px');document.body.style.setProperty('--obs-gap',gap+'px');
-    }
-    // Initialize after controller state has been declared below.
-    window.addEventListener('resize',fitObsDock);requestAnimationFrame(fitObsDock);
-  }
   if (obsCompact) {
     const main = document.querySelector('main');
     document.querySelector('#panStick').closest('section').querySelector('h2').textContent='Pan / Tilt';

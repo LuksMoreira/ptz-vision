@@ -1,14 +1,20 @@
-# OBS: joystick, setas e presets — 1.9.18
+# OBS responsivo — 1.9.19
 
-Na tela principal do painel OBS, escolha **Joystick** ou **Setas** em Pan / Tilt. A escolha é salva neste computador. Segure uma seta para mover a câmera e solte para parar; há quatro direções e quatro diagonais. O botão central interrompe os movimentos. Mouse, toque e Espaço/Enter funcionam nos botões direcionais. A velocidade segue o ajuste Pan/Tilt em Velocidades e foco.
-
-Abaixo do controle Pan/Tilt e do zoom ficam seis presets de posição. Selecione o número e clique em **Salvar** para guardar/substituir a posição atual, ou em **Chamar** para levar a câmera à posição salva. Selecionar o número sozinho não move a câmera. As posições são as mesmas da Controladora desktop, por câmera e conexão. São posições da câmera; não mudam a cena do OBS. Em docks muito baixos, role o painel para alcançar todos os controles.
+A tela principal adapta o tamanho dos controles e a posição dos presets à largura e altura do dock, nos modos joystick e setas. O seletor do tipo de controle fica em Configurações e não ocupa espaço na tela principal. Layouts estreitos, largos e baixos são verificados com todos os controles dentro do viewport e sem barras de rolagem.
 
 ---
 
-# Instalação unificada — 1.9.18
+# OBS: joystick, setas e presets — 1.9.19
 
-Baixe `PTZ-Vision-Setup-Windows-x64.exe` na [release](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.18). Escolha **Desktop**, **OBS Web** ou **ambos** na tela de componentes. Feche o PTZ Vision e, ao selecionar OBS, feche também o OBS antes da instalação. Não é necessário instalar o desktop para usar o painel do OBS. A integração utiliza o OBS já instalado; não instala o OBS Studio.
+Em **Opções do painel → Configurações**, escolha **Joystick** ou **Setas** em Pan / Tilt. A escolha é salva neste computador. Segure uma seta para mover a câmera e solte para parar; há quatro direções e quatro diagonais. O botão central interrompe os movimentos. Mouse, toque e Espaço/Enter funcionam nos botões direcionais. A velocidade segue o ajuste Pan/Tilt em Velocidades e foco.
+
+Os seis presets ficam abaixo dos controles em docks verticais ou ao lado em docks horizontais. Selecione o número e clique em **Salvar** para guardar/substituir a posição atual, ou em **Chamar** para levar a câmera à posição salva. Selecionar o número sozinho não move a câmera. As posições são as mesmas da Controladora desktop, por câmera e conexão. São posições da câmera; não mudam a cena do OBS. O painel calcula o espaço disponível, reorganiza os blocos e ajusta controles e textos para manter a tela principal sem rolagem. As telas de configuração continuam roláveis quando necessário.
+
+---
+
+# Instalação unificada — 1.9.19
+
+Baixe `PTZ-Vision-Setup-Windows-x64.exe` na [release](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.19). Escolha **Desktop**, **OBS Web** ou **ambos** na tela de componentes. Feche o PTZ Vision e, ao selecionar OBS, feche também o OBS antes da instalação. Não é necessário instalar o desktop para usar o painel do OBS. A integração utiliza o OBS já instalado; não instala o OBS Studio.
 
 O mesmo instalador permite adicionar o outro componente depois. Desmarcar um componente já instalado não o remove. A remoção em Aplicativos instalados do Windows desinstala os componentes gerenciados pelo instalador; configurações de câmera, cenas do OBS e backups são preservados. Para mudar de combinação, remova e instale novamente escolhendo os componentes desejados. O antigo nome do instalador desktop permanece como cópia do instalador unificado para compatibilidade com atualizadores antigos.
 
