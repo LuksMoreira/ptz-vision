@@ -6,7 +6,7 @@ param(
     [string]$DesktopSdk,
     [string]$WebViewBootstrapper,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$SetupVersion = '1.9.16'
+    [string]$SetupVersion = '1.9.17'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -65,6 +65,9 @@ Compress-Archive -Path "$desktop/*" -DestinationPath (Join-Path $OutDir 'PTZ-Vis
 # Browser-dock distribution has no binary dependency on OBS or Qt.
 & (Join-Path $PSScriptRoot 'empacotar-obs-web.ps1') -Runtime $Runtime -NodeLicense $NodeLicense -OutDir $OutDir
 
+$unifiedObs = Join-Path $stage 'obs-web'
+Expand-Archive -LiteralPath (Join-Path $OutDir 'PTZ-Vision-OBS-Web-Windows-x64.zip') -DestinationPath $unifiedObs
+
 if ($InnoCompiler) {
     $compiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
     & $compiler "/DPluginSource=$obs/ptz-vision" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-OBS.iss"
@@ -78,7 +81,9 @@ if ($InnoCompiler) {
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)') {
         throw 'A assinatura do instalador WebView2 da Microsoft é inválida.'
     }
-    & $compiler "/DDesktopSource=$desktop" "/DWebViewBootstrapper=$WebViewBootstrapper" "/DPackageVersion=$SetupVersion" "/O$OutDir" "$root/installer/PTZ-Vision-Desktop.iss"
+    & $compiler "/DDesktopSource=$desktop" "/DWebViewBootstrapper=$WebViewBootstrapper" "/DPackageVersion=$SetupVersion" "/O$OutDir" "/DObsWebSource=$unifiedObs" "$root/installer/PTZ-Vision-Unificado.iss"
     if ($LASTEXITCODE -ne 0) { throw "O Inno Setup retornou código $LASTEXITCODE." }
+    # Existing updaters still recognize the old desktop asset name.
+    Copy-Item -LiteralPath (Join-Path $OutDir 'PTZ-Vision-Setup-Windows-x64.exe') -Destination (Join-Path $OutDir 'PTZ-Vision-Desktop-Setup-Windows-x64.exe') -Force
 }
 

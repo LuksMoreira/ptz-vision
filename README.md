@@ -1,3 +1,13 @@
+# Instalação unificada — 1.9.17
+
+Baixe `PTZ-Vision-Setup-Windows-x64.exe` na [release](https://github.com/LuksMoreira/ptz-vision/releases/tag/v1.9.17). Escolha **Desktop**, **OBS Web** ou **ambos** na tela de componentes. Feche o PTZ Vision e, ao selecionar OBS, feche também o OBS antes da instalação. Não é necessário instalar o desktop para usar o painel do OBS. A integração utiliza o OBS já instalado; não instala o OBS Studio.
+
+O mesmo instalador permite adicionar o outro componente depois. Desmarcar um componente já instalado não o remove. A remoção em Aplicativos instalados do Windows desinstala os componentes gerenciados pelo instalador; configurações de câmera, cenas do OBS e backups são preservados. Para mudar de combinação, remova e instale novamente escolhendo os componentes desejados. O antigo nome do instalador desktop permanece como cópia do instalador unificado para compatibilidade com atualizadores antigos.
+
+Instalação silenciosa: `/VERYSILENT /COMPONENTS="desktop"`, `/COMPONENTS="obs"` ou `/COMPONENTS="desktop,obs"`. O pacote nativo OBS legado continua disponível separadamente para compatibilidade. O pacote Android permanece separado.
+
+---
+
 ## Android 1.7.4 — RTSP TCP
 
 O preview direto usa AndroidX Media3/ExoPlayer 1.5.1 com RTP intercalado na conexão RTSP TCP, fallback de decodificador e seleção somente de vídeo. O preview vindo do PC continua usando frames JPEG. O APK mantém a assinatura da 1.7.2 e 1.7.3; instale por cima para preservar os dados. A compilação Android agora requer Gradle 8.11.1, JDK 17 e SDK 35. Credenciais de assinatura continuam em variáveis de ambiente, fora do repositório. A reprodução no aparelho precisa ser validada com o usuário; compilar o APK não comprova reprodução física.
