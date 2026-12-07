@@ -1,3 +1,9 @@
+# Correção do joystick no redimensionamento — 1.9.20
+
+O cálculo do layout considera o contorno do controle, sem confundir o deslocamento da bolinha com falta de espaço. O gesto mantém a geometria inicial enquanto estiver pressionado; redimensionar o dock interrompe o movimento e libera a captura do ponteiro. O espelhamento remoto recalcula o deslocamento visual depois do ajuste. Inclui testes com movimento remoto, atualização de status durante o gesto e sucessivos redimensionamentos.
+
+---
+
 # OBS responsivo — 1.9.19
 
 A tela principal adapta o tamanho dos controles e a posição dos presets à largura e altura do dock, nos modos joystick e setas. O seletor do tipo de controle fica em Configurações e não ocupa espaço na tela principal. Layouts estreitos, largos e baixos são verificados com todos os controles dentro do viewport e sem barras de rolagem.

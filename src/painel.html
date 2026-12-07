@@ -749,7 +749,9 @@ input[type=range]{min-height:44px;touch-action:none}
     joystickKeys.clear();
     joystickVector.x = joystickVector.y = joystickVector.z = 0;
     for (const stick of joystickSticks) {
-      stick.pointer = null; stick.magnet.reset(); delete stick.element.dataset.magnet;
+      const pointer=stick.pointer;stick.pointer=null;
+      if(pointer!==null&&stick.element.hasPointerCapture(pointer))stick.element.releasePointerCapture(pointer);
+      stick.geometry=null;stick.magnet.reset(); delete stick.element.dataset.magnet;
       stick.element.removeAttribute('data-joystick-held');
       stick.thumb.style.transform = 'translate(0px,0px)';
     }
@@ -758,11 +760,11 @@ input[type=range]{min-height:44px;touch-action:none}
   }
   function attachJoystick(selector, kind) {
     const element = document.querySelector(selector), thumb = element.querySelector('.thumb');
-    const stick = {element,thumb,pointer:null,magnet:PTZMagnet.create()}; joystickSticks.push(stick);
+    const stick = {element,thumb,pointer:null,geometry:null,magnet:PTZMagnet.create()}; joystickSticks.push(stick);
     function update(event) {
       if (event.pointerId !== stick.pointer) return;
-      const rect = element.getBoundingClientRect();
-      const radius = (kind === 'pan' ? rect.width - thumb.offsetWidth : rect.height - thumb.offsetHeight) / 2 - 10;
+      const {rect,radius}=stick.geometry||window.ptzJoystickGeometry(element,thumb,kind);
+      if(radius<=0){end(event);return;}
       let dx = kind === 'pan' ? event.clientX - rect.left - rect.width/2 : 0;
       let dy = event.clientY - rect.top - rect.height/2;
       if (kind === 'pan') { const length = Math.hypot(dx,dy); if (length > radius) { dx *= radius/length; dy *= radius/length; } }
@@ -783,13 +785,14 @@ input[type=range]{min-height:44px;touch-action:none}
     element.onpointerdown = event => {
       if (event.button !== 0 || stick.pointer !== null || element.getAttribute('aria-disabled') === 'true' || held || pendingStop || changingMode || saving || presetBusy) return;
       event.preventDefault(); message.textContent = '';
+      stick.geometry=window.ptzJoystickGeometry(element,thumb,kind);
       stick.pointer = event.pointerId; element.setPointerCapture(event.pointerId);
       element.setAttribute('data-joystick-held',''); update(event);
     };
     element.onpointermove = update;
     function end(event) {
       if (stick.pointer === null || event.pointerId !== stick.pointer) return;
-      stick.pointer = null; element.removeAttribute('data-joystick-held'); thumb.style.transform = 'translate(0px,0px)';
+      stick.pointer = null;stick.geometry=null; element.removeAttribute('data-joystick-held'); thumb.style.transform = 'translate(0px,0px)';
       if (kind === 'pan') joystickVector.x = joystickVector.y = 0;
       else { joystickVector.z = 0; element.setAttribute('aria-valuenow','0'); }
       joystickDirty = true; sendJoystick();

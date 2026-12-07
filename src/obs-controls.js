@@ -61,21 +61,25 @@ window.initObsControls=function(api){
     b.onblur=()=>{if(keyHeld!==null)end();};
   }
   function setMode(value){end();api.release();const selected=value==='arrows'?'arrows':'joystick';mode.value=selected;pad.hidden=selected!=='arrows';pan.hidden=selected==='arrows';document.body.dataset.obsControl=selected;try{localStorage.setItem('ptz-obs-control',selected);}catch{}scheduleFit();}
-  let fitFrame=0;
+  let fitFrame=0,fitDeferred=false;
   function scheduleFit(){if(!fitFrame)fitFrame=requestAnimationFrame(()=>{fitFrame=0;fit();});}
   function fit(){
     if(view.hidden)return;
+    if(held!==null||keyHeld!==null||view.querySelector("[data-joystick-held]")){fitDeferred=true;return;}
+    fitDeferred=false;
     window.scrollTo(0,0);
     const available=innerHeight-document.querySelector('.compact-head').getBoundingClientRect().height;
     const candidates=[['stack',3],['stack',6],['side',2],['side',3]];
     let best={unit:0,layout:'stack',cols:3};
     function apply(layout,cols,unit){document.body.dataset.obsLayout=layout;document.body.classList.toggle('obs-dense',unit<.85);view.style.setProperty('--u',unit);view.style.setProperty('--obs-preset-cols',cols);}
-    function fits(){const bounds=view.getBoundingClientRect();if(bounds.height>available-.5)return false;const nodes=[...view.querySelectorAll('#panStick:not([hidden]),#obsDirectionPad:not([hidden]),#zoomStick,#obsDirectionPad:not([hidden]) button,#obsPresetSlots button,.obs-preset-actions button,#compactTracking,#stop')];return nodes.every(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.1&&r.top>=0&&r.bottom<=innerHeight+.1&&el.scrollWidth<=el.clientWidth+1;});}
+    function fits(){const bounds=view.getBoundingClientRect();if(bounds.height>available-.5)return false;const nodes=[...view.querySelectorAll('#panStick:not([hidden]),#obsDirectionPad:not([hidden]),#zoomStick,#obsDirectionPad:not([hidden]) button,#obsPresetSlots button,.obs-preset-actions button,#compactTracking,#stop')];return nodes.every(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.1&&r.top>=0&&r.bottom<=innerHeight+.1&&(el.id==='panStick'||el.id==='zoomStick'||el.scrollWidth<=el.clientWidth+1);});}
     for(const [layout,cols] of candidates){let low=.15,high=2.5;for(let i=0;i<11;i++){const mid=(low+high)/2;apply(layout,cols,mid);if(fits())low=mid;else high=mid;}if(low>best.unit+.015)best={unit:low,layout,cols};}
     apply(best.layout,best.cols,Math.max(.15,best.unit-.003));
+    window.dispatchEvent(new Event('ptz:joystick-layout'));
   }
   window.addEventListener('resize',()=>{end();api.release();scheduleFit();});
   window.addEventListener('ptz:view',scheduleFit);
+  for(const event of ['pointerup','pointercancel','lostpointercapture','keyup','blur'])window.addEventListener(event,()=>{if(fitDeferred)scheduleFit();});
   let stored;try{stored=localStorage.getItem('ptz-obs-control');}catch{}setMode(stored);
   mode.onchange=()=>setMode(mode.value);
   document.querySelector('#stop').addEventListener('click',end);
