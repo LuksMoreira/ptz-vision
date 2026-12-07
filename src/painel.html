@@ -621,6 +621,7 @@ input[type=range]{min-height:44px;touch-action:none}
   </footer>
 </main>
 <script src="/motion-ui.js"></script>
+<script src="/obs-controls.js"></script>
 <script src="/usb-ui.js"></script>
 <script src="/pc-ui.js"></script>
 <script src="/axis-magnet.js"></script>
@@ -711,7 +712,7 @@ input[type=range]{min-height:44px;touch-action:none}
 
   async function request(url, post = false) {
     const path = url.split('?')[0];
-    if (post && !document.querySelector('#controllerView').hidden && activeConnection &&
+    if (post && (obsCompact || !document.querySelector('#controllerView').hidden) && activeConnection &&
         ['/joystick','/move','/focus','/tracking','/stop'].includes(path)) {
       const separator = url.includes('?') ? '&' : '?';
       url += separator + new URLSearchParams({expectedConnection:JSON.stringify(activeConnection)});
@@ -721,6 +722,7 @@ input[type=range]{min-height:44px;touch-action:none}
     if (!response.ok) throw new Error(data.error || 'Falha de comunicação');
     return data;
   }
+  let obsArrowVisual=null;
   const joystickVector = {x:0,y:0,z:0};
   const joystickKeys = new Set(), joystickSticks = [];
   let joystickPending = null, joystickDirty = false;
@@ -735,7 +737,7 @@ input[type=range]{min-height:44px;touch-action:none}
     if (!cameraOnline) return;
     const supported = {x:axes[0] ? joystickVector.x : 0, y:axes[1] ? joystickVector.y : 0, z:axes[2] ? joystickVector.z : 0};
     const query = new URLSearchParams(Object.fromEntries(Object.entries(supported).map(([key,value]) => [key,value.toFixed(3)])));
-    const visual=window.motionVisual(supported);for(const a of ['x','y','z'])query.set('u'+a,String(visual[a]));
+    const visual={...window.motionVisual(supported),...(obsArrowVisual||{})};for(const a of ['x','y','z'])query.set('u'+a,String(visual[a]));
     try {
       joystickPending = request(`/joystick?${query}`, true);
       await joystickPending;
@@ -755,6 +757,7 @@ input[type=range]{min-height:44px;touch-action:none}
   }
   function releaseJoysticks(send = true) {
     const active = joystickActive() || joystickPending;
+    obsArrowVisual=null;
     joystickKeys.clear();
     joystickVector.x = joystickVector.y = joystickVector.z = 0;
     for (const stick of joystickSticks) {
@@ -946,6 +949,7 @@ input[type=range]{min-height:44px;touch-action:none}
   });
   document.querySelector('#stop').onclick = () => { release(); stop(); };
   function keyboardVector() {
+    obsArrowVisual=null;
     joystickVector.x = ((joystickKeys.has('ArrowRight') ? 1 : 0) - (joystickKeys.has('ArrowLeft') ? 1 : 0)) * document.querySelector('#pan').value / 18;
     joystickVector.y = ((joystickKeys.has('ArrowUp') ? 1 : 0) - (joystickKeys.has('ArrowDown') ? 1 : 0)) * document.querySelector('#pan').value / 18;
     joystickVector.z = ((joystickKeys.has('+') || joystickKeys.has('=') ? 1 : 0) - (joystickKeys.has('-') ? 1 : 0)) * document.querySelector('#zoom').value / 7;
@@ -1808,6 +1812,14 @@ input[type=range]{min-height:44px;touch-action:none}
         }
       }
     });
+  }
+  if(obsCompact){
+    const obsControls=window.initObsControls({request,release,stop,drain:drainControllerMotion,
+      state:()=>({id:cameraKey,connection:activeConnection,online:cameraOnline,axes,presetSupport,busy:saving||changingMode||presetBusy||!!pendingStop}),
+      busy:value=>{presetBusy=value;},
+      pan:(x,y)=>{const scale=document.querySelector('#pan').value/18;joystickVector.x=axes[0]?x*scale:0;joystickVector.y=axes[1]?y*scale:0;const length=Math.hypot(x,y)||1;obsArrowVisual={x:axes[0]?x/length:0,y:axes[1]?y/length:0};joystickDirty=true;sendJoystick();}
+    });
+    controllerOnline=()=>obsControls.refresh();
   }
   initController();
   initializeLive();

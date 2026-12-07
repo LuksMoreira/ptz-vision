@@ -25,6 +25,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar testes da interface.' }
           node tests/motion-mirror-ui.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Falha no espelhamento visual.' }
+          node tests/obs-controls-ui.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Falha nos controles e presets do OBS.' }
           node tests/responsive-ui.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes da interface.' }
           npm prune --omit=dev --ignore-scripts
@@ -70,7 +72,7 @@ jobs:
           $androidVersion = [regex]::Match((Get-Content android/AndroidManifest.xml -Raw), 'android:versionName="([0-9.]+)"').Groups[1].Value
           $windowsVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $metadata = @{ windows=$windowsVersion; android=$androidVersion } | ConvertTo-Json -Compress
-          $notes = "Windows ${windowsVersion}: instalador único com componentes opcionais Desktop, OBS Web ou ambos, preservando as configurações existentes. Android ${androidVersion}: APK recompilado com a mesma assinatura do PTZ Vision Novo." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
+          $notes = "Windows ${windowsVersion}: painel OBS com escolha persistente entre joystick e setas em oito direções; seis presets na tela principal com Salvar e Chamar. Instalador unificado com componentes opcionais Desktop e OBS. Android ${androidVersion}: APK recompilado com a mesma assinatura do PTZ Vision Novo." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
           $existing = @(gh release view $env:PTZ_RELEASE_TAG --json assets --jq '.assets[].name' 2>$null)
           if ($LASTEXITCODE -ne 0) {
             gh release create $env:PTZ_RELEASE_TAG @assets --target $env:GITHUB_SHA --title "PTZ Vision $env:PTZ_RELEASE_TAG" --notes $notes
