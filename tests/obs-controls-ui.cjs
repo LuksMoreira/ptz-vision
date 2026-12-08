@@ -49,6 +49,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     assert(result.w<=width+1&&result.h<=height+1,'scroll in '+mode+' '+width+'x'+height+' '+JSON.stringify(result));
     const selector='#obsPresetSlots button,.obs-preset-actions button,#stop,#compactTracking,'+(mode==='arrows'?'#obsDirectionPad button':'#panStick')+',#zoomStick';
     for(const el of await page.locator(selector).all()){const r=await el.boundingBox();assert(r&&r.width>0&&r.height>0&&r.x>=0&&r.y>=0&&r.x+r.width<=width+1&&r.y+r.height<=height+1,'control outside '+mode+' '+width+'x'+height);}
+    const separation=await page.evaluate(()=>{const pan=document.querySelector(document.body.dataset.obsControl==='arrows'?'#obsDirectionPad':'#panStick').getBoundingClientRect(),zoom=document.querySelector('#zoomStick').getBoundingClientRect();return {pan:pan.toJSON(),zoom:zoom.toJSON(),separate:pan.right<=zoom.left};});
+    assert(separation.separate,'pan overlaps zoom '+mode+' '+width+'x'+height+' '+JSON.stringify(separation));
     assert(await page.locator('#obsControlMode').isHidden(),'choice must stay in settings');
     if([[280,240],[800,200]].some(([w,h])=>w===width&&h===height)){fs.mkdirSync(path.resolve(__dirname,'../build/obs-controls'),{recursive:true});await page.screenshot({path:path.resolve(__dirname,'../build/obs-controls/'+mode+'-'+width+'x'+height+'.png')});}
    }

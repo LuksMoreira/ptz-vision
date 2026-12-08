@@ -1,4 +1,6 @@
-# PTZ Vision Beta — 1.9.22
+# PTZ Vision Beta — 1.9.23
+
+Corrigida a sobreposição entre joystick e zoom no OBS ao redimensionar o painel. O ajuste respeita o espaço de cada controle, mantém o joystick circular e também valida o modo de setas.
 
 Esta distribuição para testes exibe a identificação **BETA** junto à marca no desktop, no painel do OBS e no Android. O título da janela Windows, o nome do painel OBS, a identificação do instalador e o nome do aplicativo Android também indicam Beta. O pacote Android continua com o mesmo identificador e assinatura para atualizar a instalação existente. As versões numéricas e a verificação automática de atualizações permanecem compatíveis.
 
