@@ -76,10 +76,10 @@ jobs:
           $androidVersion = [regex]::Match((Get-Content android/AndroidManifest.xml -Raw), 'android:versionName="([0-9.]+)"').Groups[1].Value
           $windowsVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $metadata = @{ windows=$windowsVersion; android=$androidVersion } | ConvertTo-Json -Compress
-          $notes = "Windows ${windowsVersion} e Android ${androidVersion}: verificação automática de atualizações ativada ao iniciar e a cada seis horas de uso; aviso de nova versão e download direto, com textos neutros na interface. Instalador unificado Desktop/OBS e novo APK assinado." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
+          $notes = "Windows ${windowsVersion} e Android ${androidVersion}: identificação visual BETA no aplicativo desktop, painel OBS e celular. Instalador unificado Desktop/OBS e APK assinado, mantendo as atualizações automáticas." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
           $existing = @(gh release view $env:PTZ_RELEASE_TAG --json assets --jq '.assets[].name' 2>$null)
           if ($LASTEXITCODE -ne 0) {
-            gh release create $env:PTZ_RELEASE_TAG @assets --target $env:GITHUB_SHA --title "PTZ Vision $env:PTZ_RELEASE_TAG" --notes $notes
+            gh release create $env:PTZ_RELEASE_TAG @assets --target $env:GITHUB_SHA --title "PTZ Vision $env:PTZ_RELEASE_TAG Beta" --notes $notes
           } else {
             # Preserve already verified packages uploaded manually for this release.
             $missing = @($assets | Where-Object { $existing -notcontains [IO.Path]::GetFileName($_) })

@@ -1,10 +1,10 @@
 #ifndef PackageVersion
-  #define PackageVersion "1.9.21"
+  #define PackageVersion "1.9.22"
 #endif
 
 [Setup]
 AppId={{A87188FC-FE69-4ED0-B619-F205146E10E2}
-AppName=PTZ Vision para OBS Studio
+AppName=PTZ Vision Beta para OBS Studio
 AppVersion={#PackageVersion}
 AppPublisher=PTZ Vision
 AppPublisherURL=https://github.com/LuksMoreira/ptz-vision

@@ -43,7 +43,7 @@ function Update-PtzDock {
     $text=if(Test-Path -LiteralPath $ConfigPath){[IO.File]::ReadAllText($ConfigPath)}else{''}
     $docks=@(Get-DockConfiguration -Text $text)
     $keep=@($docks | Where-Object { !$_.PSObject.Properties['uuid'] -or $_.uuid -ne $id })
-    if(!$Remove) { $keep += [pscustomobject]@{title='PTZ Vision Web';url="http://127.0.0.1:$Port/obs";uuid=$id} }
+    if(!$Remove) { $keep += [pscustomobject]@{title='PTZ Vision Web Beta';url="http://127.0.0.1:$Port/obs";uuid=$id} }
     $updated=Set-DockConfiguration -Text $text -Docks $keep
     New-Item -ItemType Directory -Force -Path (Split-Path $ConfigPath),$BackupDirectory | Out-Null
     if(Test-Path -LiteralPath $ConfigPath){

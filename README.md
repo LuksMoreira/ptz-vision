@@ -1,3 +1,9 @@
+# PTZ Vision Beta — 1.9.22
+
+Esta distribuição para testes exibe a identificação **BETA** junto à marca no desktop, no painel do OBS e no Android. O título da janela Windows, o nome do painel OBS, a identificação do instalador e o nome do aplicativo Android também indicam Beta. O pacote Android continua com o mesmo identificador e assinatura para atualizar a instalação existente. As versões numéricas e a verificação automática de atualizações permanecem compatíveis.
+
+---
+
 # Atualizações automáticas — 1.9.21
 
 Desktop, OBS e Android verificam novas versões automaticamente ao iniciar e, enquanto estiverem ativos, a cada seis horas. A verificação é executada separadamente dos comandos da câmera. A nova política ativa a opção uma vez para instalações antigas; a preferência pode ser alterada depois em Configurações.

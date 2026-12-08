@@ -1,10 +1,10 @@
 #ifndef PackageVersion
-  #define PackageVersion "1.9.21"
+  #define PackageVersion "1.9.22"
 #endif
 
 [Setup]
 AppId={{C5042450-8BF3-4C33-B5AB-866E331F04C7}
-AppName=PTZ Vision
+AppName=PTZ Vision Beta
 AppVersion={#PackageVersion}
 AppPublisher=PTZ Vision
 AppPublisherURL=https://github.com/LuksMoreira/ptz-vision
