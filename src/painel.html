@@ -601,10 +601,10 @@ input[type=range]{min-height:44px;touch-action:none}
       </div>
     </div>
 <div id="updatesPanel" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border,var(--line))">
-<h2>Atualizações</h2><p class="help">Disponível quando o repositório PTZ Vision no GitHub estiver público. A instalação será feita somente por você.</p>
-<label class="toggle"><input id="updatesEnabled" type="checkbox">Verificar atualizações ao iniciar</label>
-<p id="updatesState" role="status">Verificação automática desativada.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="updatesCheck">Verificar agora</button><a id="updatesLink" target="_blank" rel="noopener" hidden>Ver atualização no GitHub ↗</a></div></div>    <div class="video-help">
+<h2>Atualizações</h2><p class="help">O aplicativo verifica novas versões automaticamente. Você escolhe quando baixar e instalar.</p>
+<label class="toggle"><input id="updatesEnabled" type="checkbox" checked>Verificar atualizações automaticamente</label>
+<p id="updatesState" role="status">Verificação automática ativada.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="updatesCheck">Verificar atualizações</button><a id="updatesLink" target="_blank" rel="noopener" hidden>Baixar atualização</a></div></div>    <div class="video-help">
       <div class="obs-video-help">
         <h2>Vídeo no OBS</h2>
         <p><strong>USB</strong> · adicione um Dispositivo de captura de vídeo e selecione a câmera.</p>
@@ -1887,16 +1887,7 @@ $('#remoteToggle').onclick=()=>show(enabled?'disable':'enable');$('#remoteRotate
 })();
 </script>
 
-<script>
-(()=>{const native=window.PtzAndroid,$=s=>document.querySelector(s);let releaseUrl='',busy=false,dismissed='';const banner=document.createElement('aside');banner.id='updateNotice';banner.hidden=true;banner.setAttribute('aria-label','Atualização disponível');banner.style.cssText='position:fixed;z-index:40;right:12px;top:12px;max-width:calc(100vw - 24px);width:320px;padding:14px;border:1px solid var(--border,var(--line));border-radius:14px;background:var(--surface,#262e3f);color:var(--ink,#f0f4fc);box-shadow:0 8px 25px #0005;pointer-events:auto';banner.innerHTML='<strong id="updateNoticeText"></strong><div style="display:flex;gap:8px;margin-top:12px"><a id="updateNoticeLink" target="_blank" rel="noopener">Ver atualização ↗</a><button type="button" id="updateDismiss" style="margin-left:auto">Depois</button></div>';document.body.append(banner);
-function allowed(url){return /^https:\/\/github\.com\/LuksMoreira\/ptz-vision\/releases\/tag\/v[0-9]+\.[0-9]+\.[0-9]+$/.test(url||'');}
-window.ptzUpdatesState=data=>{busy=false;$('#updatesCheck').disabled=false;$('#updatesEnabled').disabled=false;if(typeof data.enabled==='boolean')$('#updatesEnabled').checked=data.enabled;$('#updatesState').textContent=(data.current?'Versão instalada: '+data.current+' · ':'')+(data.message||'');releaseUrl=data.available&&allowed(data.url)?data.url:'';$('#updatesLink').hidden=!releaseUrl;if(releaseUrl){$('#updatesLink').href=releaseUrl;$('#updateNoticeLink').href=releaseUrl;$('#updateNoticeText').textContent='PTZ Vision '+data.latest+' disponível';banner.hidden=dismissed===data.latest;banner.dataset.version=data.latest;}else banner.hidden=true;};
-async function call(action){if(busy)return;busy=true;$('#updatesCheck').disabled=true;$('#updatesEnabled').disabled=true;$('#updatesState').textContent='Verificando…';try{if(native?.updatesRead){if(action==='check'){native.updatesCheck();return;}ptzUpdatesState(JSON.parse(action?native.updatesSetEnabled(action==='enable'):native.updatesRead()));}else{const r=await fetch('/updates'+(action?'?'+action:''),{method:action?'POST':'GET'});const data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível consultar.');ptzUpdatesState(data);}}catch(e){ptzUpdatesState({message:'Não foi possível consultar atualizações. Seus controles continuam disponíveis.'});}}
-$('#updatesCheck').onclick=()=>call('check');$('#updatesEnabled').onchange=async()=>{const enabled=$('#updatesEnabled').checked;await call(enabled?'enable':'disable');if(enabled)call('check');};$('#updateDismiss').onclick=()=>{dismissed=banner.dataset.version;banner.hidden=true;};
-for(const link of [$('#updatesLink'),$('#updateNoticeLink')])link.addEventListener('click',e=>{if(native?.updatesOpen){e.preventDefault();native.updatesOpen();}});
-call('').then(()=>{if($('#updatesEnabled').checked)call('check');});
-})();
-</script>
+<script src="/updates-ui.js"></script>
 <style>
 .block-size-editor{position:fixed;margin:auto;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:16px}
 .block-size-editor label{display:grid;gap:6px;margin:12px 0}.block-size-editor>div{display:flex;gap:8px;flex-wrap:wrap}.block-size-editor button{flex:1}

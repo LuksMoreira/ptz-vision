@@ -37,7 +37,7 @@ with sync_playwright() as p:
             u = urlparse(request.request.url)
             if request.request.method == 'POST': calls.append(u.path + ('?' + u.query if u.query else ''))
             if u.path in ['/', '/obs']: request.fulfill(content_type='text/html',body=panel); return
-            if u.path in ['/obs-controls.js','/motion-ui.js','/usb-ui.js','/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js']:
+            if u.path in ['/updates-ui.js','/obs-controls.js','/motion-ui.js','/usb-ui.js','/pc-ui.js','/axis-magnet.js','/live.css','/live-ui.js','/layout-editor.css','/layout-editor.js']:
                 request.fulfill(content_type='text/css' if u.path.endswith('.css') else 'text/javascript',body=(root / ('src'+u.path)).read_text('utf-8')); return
             data = {}
             if u.path == '/settings': data = {'camera':config['host'],'id':config['host'],'connection':config}

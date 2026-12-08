@@ -23,6 +23,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar testes da interface.' }
+          node tests/updates-ui.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Falha nas atualizações da interface.' }
           node tests/motion-mirror-ui.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Falha no espelhamento visual.' }
           node tests/obs-resize-ui.cjs
@@ -74,7 +76,7 @@ jobs:
           $androidVersion = [regex]::Match((Get-Content android/AndroidManifest.xml -Raw), 'android:versionName="([0-9.]+)"').Groups[1].Value
           $windowsVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $metadata = @{ windows=$windowsVersion; android=$androidVersion } | ConvertTo-Json -Compress
-          $notes = "Windows ${windowsVersion}: corrige o encolhimento do joystick ao redimensionar o dock ou receber movimentos remotos; geometria estável durante o gesto e retorno seguro ao centro ao redimensionar. Android ${androidVersion}: novo APK com a mesma assinatura do PTZ Vision Novo." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
+          $notes = "Windows ${windowsVersion} e Android ${androidVersion}: verificação automática de atualizações ativada ao iniciar e a cada seis horas de uso; aviso de nova versão e download direto, com textos neutros na interface. Instalador unificado Desktop/OBS e novo APK assinado." + [Environment]::NewLine + [Environment]::NewLine + "<!-- ptz-vision-update $metadata -->"
           $existing = @(gh release view $env:PTZ_RELEASE_TAG --json assets --jq '.assets[].name' 2>$null)
           if ($LASTEXITCODE -ne 0) {
             gh release create $env:PTZ_RELEASE_TAG @assets --target $env:GITHUB_SHA --title "PTZ Vision $env:PTZ_RELEASE_TAG" --notes $notes

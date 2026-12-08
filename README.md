@@ -1,3 +1,11 @@
+# Atualizações automáticas — 1.9.21
+
+Desktop, OBS e Android verificam novas versões automaticamente ao iniciar e, enquanto estiverem ativos, a cada seis horas. A verificação é executada separadamente dos comandos da câmera. A nova política ativa a opção uma vez para instalações antigas; a preferência pode ser alterada depois em Configurações.
+
+A interface usa **Verificar atualizações**, **Nova versão disponível** e **Baixar atualização**, sem citar o provedor. O botão abre diretamente o instalador unificado Windows ou o APK Android da versão detectada. Baixar e instalar continuam dependendo de ação do usuário. O endereço de origem permanece no destino técnico do download. Sem conexão, os controles continuam disponíveis e a atualização pode ser verificada manualmente.
+
+---
+
 # Correção do joystick no redimensionamento — 1.9.20
 
 O cálculo do layout considera o contorno do controle, sem confundir o deslocamento da bolinha com falta de espaço. O gesto mantém a geometria inicial enquanto estiver pressionado; redimensionar o dock interrompe o movimento e libera a captura do ponteiro. O espelhamento remoto recalcula o deslocamento visual depois do ajuste. Inclui testes com movimento remoto, atualização de status durante o gesto e sucessivos redimensionamentos.

@@ -38,7 +38,7 @@ public final class MainActivity extends Activity {
     private int videoWidth,videoHeight;
     private Controller controller;
     private UpdateChecker updateChecker;
-    private final ExecutorService updateWorker=Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService updateWorker=Executors.newSingleThreadScheduledExecutor();
     private final ExecutorService discoveryWorker=Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService previewWorker=Executors.newSingleThreadScheduledExecutor();
     private final java.util.concurrent.atomic.AtomicBoolean updateQueued=new java.util.concurrent.atomic.AtomicBoolean();
@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 if(r.getUrl().toString().equals("https://ptzvision.local/"))try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("painel.html"));}catch(Exception ignored){}
-                if(r.getUrl().toString().equals("https://ptzvision.local/motion-ui.js")||r.getUrl().toString().equals("https://ptzvision.local/axis-magnet.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.css"))try{
+                if(r.getUrl().toString().equals("https://ptzvision.local/updates-ui.js")||r.getUrl().toString().equals("https://ptzvision.local/motion-ui.js")||r.getUrl().toString().equals("https://ptzvision.local/axis-magnet.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.js")||r.getUrl().toString().equals("https://ptzvision.local/layout-editor.css"))try{
                     String name=r.getUrl().getLastPathSegment();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":"text/css","UTF-8",getAssets().open(name));
                 }catch(Exception ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
@@ -88,15 +88,17 @@ public final class MainActivity extends Activity {
             web.setPadding(left,top,right,bottom);return insets.consumeSystemWindowInsets();
         });
         setContentView(root);web.loadUrl("https://ptzvision.local/");
+        updateWorker.scheduleWithFixedDelay(()->{if(active)queueUpdate(false);},1,1,TimeUnit.MINUTES);
         watchdog.scheduleWithFixedDelay(()->controller.expire(),200,200,TimeUnit.MILLISECONDS);
+    }
+    private void queueUpdate(boolean force){
+        if(updateChecker==null||updateWorker.isShutdown()||!updateQueued.compareAndSet(false,true))return;
+        try{updateWorker.execute(()->{JSONObject result;try{result=updateChecker.check(force);}finally{updateQueued.set(false);}runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.ptzUpdatesState&&window.ptzUpdatesState("+result.toString()+")",null);});});}catch(RejectedExecutionException ignored){updateQueued.set(false);}
     }
     public final class Bridge {
         @JavascriptInterface public String updatesRead(){return updateChecker==null?"{}":updateChecker.read().toString();}
         @JavascriptInterface public String updatesSetEnabled(boolean enabled){try{return updateChecker.configure(enabled).toString();}catch(Exception e){return "{\"message\":\"Não foi possível salvar a preferência.\"}";}}
-        @JavascriptInterface public void updatesCheck(){
-            if(updateChecker==null||updateWorker.isShutdown()||!updateQueued.compareAndSet(false,true))return;
-            updateWorker.execute(()->{JSONObject result=updateChecker.check();updateQueued.set(false);runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.ptzUpdatesState&&window.ptzUpdatesState("+result.toString()+")",null);});});
-        }
+        @JavascriptInterface public void updatesCheck(){queueUpdate(true);}
         @JavascriptInterface public void updatesOpen(){if(updateChecker==null)return;String url=updateChecker.releaseUrl();if(!url.isEmpty())runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void request(String id,String url,boolean post){
             if(id.length()>20||!id.matches("[0-9]+"))return;
@@ -284,7 +286,7 @@ public final class MainActivity extends Activity {
     private void clearPreviewImage(){if(previewImage!=null)previewImage.setImageDrawable(null);}
     private void reply(String id,JSONObject result,boolean ok){String script="window.ptzReply("+JSONObject.quote(id)+","+result.toString()+","+ok+")";runOnUiThread(()->{if(web!=null)web.evaluateJavascript(script,null);});}
     private void answerError(String id,Exception error){try{reply(id,new JSONObject().put("error",Controller.message(error)),false);}catch(Exception ignored){}}
-    @Override protected void onResume(){super.onResume();active=true;if(web!=null)web.onResume();if(previewWanted)startPreview();}
+    @Override protected void onResume(){super.onResume();active=true;queueUpdate(false);if(web!=null)web.onResume();if(previewWanted)startPreview();}
     @Override protected void onPause(){
         active=false;generation.incrementAndGet();previewGeneration.incrementAndGet();pairingGeneration.incrementAndGet();pendingSource=null;releasePlayer();clearPreviewImage();
         if(web!=null){web.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);web.onPause();}
